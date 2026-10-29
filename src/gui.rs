@@ -19,6 +19,10 @@ mod document_actions;
 mod document_editor;
 #[path = "gui/external_changes.rs"]
 mod external_changes;
+#[path = "gui/fonts.rs"]
+mod fonts;
+
+pub use fonts::install_japanese_font;
 #[path = "gui_help.rs"]
 mod help;
 #[path = "gui/history_panel.rs"]
@@ -27,6 +31,7 @@ mod history_panel;
 mod table_editor;
 #[path = "gui/view_order.rs"]
 mod view_order;
+pub use fonts::install_japanese_font;
 pub use help::{HelpDocument, HelpTarget};
 
 // {

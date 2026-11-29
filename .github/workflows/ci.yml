@@ -29,14 +29,15 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12.10"
-      - name: uv を準備（Ubuntu）
-        if: runner.os == 'Linux'
-        uses: astral-sh/setup-uv@v5
       - name: Python 3.12.10 を準備（Ubuntu、uv で取得）
         if: runner.os == 'Linux'
         id: python
         shell: bash
         run: |
+          python3 -m venv "$RUNNER_TEMP/uvenv"
+          "$RUNNER_TEMP/uvenv/bin/pip" install --quiet uv
+          echo "$RUNNER_TEMP/uvenv/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/uvenv/bin:$PATH"
           uv python install 3.12.10
           py="$(uv python find 3.12.10)"
           echo "python-path=$py" >> "$GITHUB_OUTPUT"

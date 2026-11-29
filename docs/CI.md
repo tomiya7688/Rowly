@@ -15,9 +15,9 @@ Windows を公式対応 OS、Ubuntu を準対応 OS とする。CI の両 OS 実
 ```text
 固定版 Python runtime / openpyxl / PyInstaller 依存の準備
 cargo fmt --all -- --check
-cargo clippy --all-targets --all-features -- -D warnings
-cargo build --all-targets --all-features
-cargo test --all-targets --all-features
+cargo clippy --locked --all-targets --all-features -- -D warnings
+cargo build --locked --all-targets --all-features
+cargo test --locked --all-targets --all-features
 release Rowly + bundled Excel bridge の配布相当成果物をビルド
 packaged Rowly だけで実 XLSX fixture を import / export
 生成 CSV を CsvDocument で再 open して値を検証

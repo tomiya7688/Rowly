@@ -151,7 +151,7 @@ def main() -> None:
         shutil.rmtree(build_root)
     bridge_dist = build_root / "dist"
 
-    run("cargo", "build", "--release")
+    run("cargo", "build", "--release", "--locked")
     run(
         sys.executable,
         "-m",

@@ -25,13 +25,13 @@ jobs:
           components: rustfmt, clippy
       - name: Python 3.12.10 を準備（Windows）
         if: runner.os == 'Windows'
-        id: python
+        id: python_windows
         uses: actions/setup-python@v5
         with:
           python-version: "3.12.10"
       - name: Python 3.12.10 を準備（Ubuntu、uv で取得）
         if: runner.os == 'Linux'
-        id: python
+        id: python_linux
         shell: bash
         run: |
           python3 -m venv "$RUNNER_TEMP/uvenv"
@@ -52,7 +52,7 @@ jobs:
         run: cargo build --locked --all-targets --all-features
       - name: 全テストを実行
         env:
-          ROWLY_PYTHON: ${{ steps.python.outputs.python-path }}
+          ROWLY_PYTHON: ${{ steps.python_windows.outputs.python-path || steps.python_linux.outputs.python-path }}
         run: cargo test --locked --all-targets --all-features
       - name: 自己完結 Rowly 配布物をビルド
         run: python tools/build_distribution.py --output target/rowly-dist

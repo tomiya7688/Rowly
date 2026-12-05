@@ -23,22 +23,37 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - uses: actions/setup-python@v5
-        id: python
+      - name: Python 3.12.10 を準備（Windows）
+        if: runner.os == 'Windows'
+        id: python_windows
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12.10"
+      - name: Python 3.12.10 を準備（Ubuntu、uv で取得）
+        if: runner.os == 'Linux'
+        id: python_linux
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uvenv"
+          "$RUNNER_TEMP/uvenv/bin/pip" install --quiet uv
+          echo "$RUNNER_TEMP/uvenv/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/uvenv/bin:$PATH"
+          uv python install 3.12.10
+          py="$(uv python find 3.12.10)"
+          echo "python-path=$py" >> "$GITHUB_OUTPUT"
+          echo "$(dirname "$py")" >> "$GITHUB_PATH"
       - name: Python runtime / build 依存を準備
         run: python -m pip install -r python/requirements.txt -r python/build-requirements.txt
       - name: Rust の整形を検証
         run: cargo fmt --all -- --check
       - name: Rust の警告を検証
-        run: cargo clippy --all-targets --all-features -- -D warnings
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - name: 全ターゲットをビルド
-        run: cargo build --all-targets --all-features
+        run: cargo build --locked --all-targets --all-features
       - name: 全テストを実行
         env:
-          ROWLY_PYTHON: ${{ steps.python.outputs.python-path }}
-        run: cargo test --all-targets --all-features
+          ROWLY_PYTHON: ${{ steps.python_windows.outputs.python-path || steps.python_linux.outputs.python-path }}
+        run: cargo test --locked --all-targets --all-features
       - name: 自己完結 Rowly 配布物をビルド
         run: python tools/build_distribution.py --output target/rowly-dist
       - name: packaged Rowly だけで実 XLSX を import / export
@@ -52,7 +67,7 @@ jobs:
           ROWLY_IMPORTED_FIXTURE: ${{ github.workspace }}/target/package-smoke/imported.csv
           ROWLY_ROUNDTRIP_FIXTURE: ${{ github.workspace }}/target/package-smoke/roundtrip.csv
         run: >
-          cargo test --test packaged_excel_fixture
+          cargo test --locked --test packaged_excel_fixture
           packaged_fixture_matches_expected_rowly_values
           -- --ignored --exact
       - name: 自己完結配布物を成果物として保存

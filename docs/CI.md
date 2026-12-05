@@ -8,6 +8,8 @@ Windows を公式対応 OS、Ubuntu を準対応 OS とする。CI の両 OS 実
 
 `.github/workflows/ci.yml` は既存の `push` / `pull_request` を対象とし、Rust stable と Python 3.12 を使って `windows-latest` / `ubuntu-latest` の両方で検証する。ランナーの具体的な OS イメージや Rust のパッチバージョンは固定せず、各実行のログで確認する。
 
+Python は配布仕様どおり 3.12.10 に固定する（[DISTRIBUTION.md](DISTRIBUTION.md)）。Windows は `actions/setup-python` で取得する。Ubuntu では、そのイメージで 3.12.10 が提供されないため、`astral-sh/setup-uv` と `uv python install 3.12.10` で同じ版を取得する。
+
 ## ジョブ構成
 
 `rust-matrix` は OS ごとに次の処理を実行する。
@@ -15,9 +17,9 @@ Windows を公式対応 OS、Ubuntu を準対応 OS とする。CI の両 OS 実
 ```text
 固定版 Python runtime / openpyxl / PyInstaller 依存の準備
 cargo fmt --all -- --check
-cargo clippy --all-targets --all-features -- -D warnings
-cargo build --all-targets --all-features
-cargo test --all-targets --all-features
+cargo clippy --locked --all-targets --all-features -- -D warnings
+cargo build --locked --all-targets --all-features
+cargo test --locked --all-targets --all-features
 release Rowly + bundled Excel bridge の配布相当成果物をビルド
 packaged Rowly だけで実 XLSX fixture を import / export
 生成 CSV を CsvDocument で再 open して値を検証

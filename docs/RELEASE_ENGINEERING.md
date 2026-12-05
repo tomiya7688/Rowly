@@ -2,7 +2,7 @@
 
 Rowlyのビルドを再現可能にし、配布物の真正性を検証できるようにするため、MSRV、Cargo.lock、Python同梱物の更新、署名、PR前チェック、リリース前確認、設計原則の公開を一つの設計にまとめます。
 
-- 状態: 提案。「Cargo.lock（#222）」節は利用者承認済み（2026-11-29）。他の節は利用者未承認
+- 状態: 提案。「Cargo.lock（#222）」節と「Python周辺の信頼経路（#224）」節は利用者承認済み（2026-11-29、2026-12-05）。他の節は利用者未承認
 - 確認日: 2026-11-29
 - 対象Issue:
   - #51 Windowsを公式対応OSとしUbuntuでも動作可能にする（親）
@@ -66,7 +66,7 @@ Rowlyは配布するapplicationなので `Cargo.lock` を追跡します。CIの
 
 ### Python周辺の信頼経路（#224）
 
-- 下限は `pip >= 26.2.2`、`certifi >= 2026.10.19`、uvとsigstoreを使う場合は `uv >= 0.13.4`、`sigstore >= 4.5.1` です。現行のリポジトリでは、`python/` にuvとsigstoreの記述は見つかっていません。使用していないことを確認して記録します。
+- 下限は `pip >= 26.2.2`、`certifi >= 2026.10.19`、uvとsigstoreを使う場合は `uv >= 0.13.4`、`sigstore >= 4.5.1` です。`python/` にはuvとsigstoreの記述がありません。一方、Ubuntu のCIは3.12.10の取得に uv を使うため、CI では `uv>=0.13.4` を指定します。sigstore は使っていません。
 - CIでは `python -m pip install` の前にpipを更新し、`python -m pip --version` と `python -c "import certifi; print(certifi.__version__, certifi.where())"` をログへ出します。
 - 更新だけで完了にしません。PyInstallerが同梱するCA束（配布物 `rowly-excel-bridge` の中身）に古いcertifiが残っていないか、ビルド後に確認します。確認結果は、対象のPython/成果物、参照するCA束、versionを `rowly-distribution.json` ではなくIssue #224のコメントへ残します。
 - 問題の対象証明書チェーンが旧CA束で信頼されないことの確認方法は、Issue本文に具体的な手順が無いため未決事項2とします。

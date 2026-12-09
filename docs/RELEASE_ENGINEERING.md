@@ -78,7 +78,7 @@ Rowlyは配布するapplicationなので `Cargo.lock` を追跡します。CIの
 3. Windowsの `.exe` は、Authenticode署名し、RFC 3161 timestampを付けます。署名後に成果物を組み立て、Attestationは署名後の最終成果物に付けます。2026-12-09の利用者決定により、当面は自己署名証明書（発行者名は `Tomiya`）で署名し、公開配布にも使います。自己署名は発行者の信頼を第三者が保証しません。そのため、Windowsの警告が出ること、Attestationで作成元を確かめられることを、利用者向けの配布文書に書きます。信頼された証明書へ切り替える判断は、未決事項3に従って後で行います。
 4. releaseジョブ内で `gh attestation verify` とAuthenticode検証を実行し、失敗時はreleaseを止めます。
    - 署名に使う秘密鍵（PFX）と証明書のパスワードは GitHub の Secrets（`WINDOWS_SIGNING_PFX_BASE64`、`WINDOWS_SIGNING_PFX_PASSWORD`）に置きます。リポジトリには秘密鍵を置きません。公開証明書（`signing/rowly-signing-cert.pem`）だけをリポジトリに置き、署名の照合に使います。
-5. README とRelease notesに利用者向けの検証手順を書きます。
+5. README とRelease notesに利用者向けの検証手順を書きます。 手順の本文は [VERIFY_RELEASE.md](VERIFY_RELEASE.md) に置きます。
 
 採用しなかった案は、チェックサムのみで終える案です。作成元（誰が、どのworkflowから）を検証できないため、#225の要求を満たしません。macOS、Android、containerは、現状Rowlyの配布対象ではありません（[CI.md](CI.md) でmacOS CIは対象外）。配布対象に加える時点で、#225の該当節を適用します。
 

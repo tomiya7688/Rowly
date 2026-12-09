@@ -95,3 +95,57 @@ jobs:
         env:
           MATRIX_RESULT: ${{ needs.rust-matrix.result }}
         run: test "$MATRIX_RESULT" = success
+
+  # タグ push のときだけ、利用者へ渡す最終成果物に SHA-256 と Artifact Attestation を付ける。
+  # 権限はこの job だけ id-token と attestations を持つ。通常の CI は contents: read のまま。
+  release:
+    name: release attestation
+    needs: rust-matrix
+    if: ${{ startsWith(github.ref, 'refs/tags/v') && needs.rust-matrix.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: rowly-ubuntu-latest
+          path: dist/linux
+      - uses: actions/download-artifact@v4
+        with:
+          name: rowly-windows-latest
+          path: dist/windows
+      - name: 最終成果物を ZIP / TAR.GZ にまとめ、SHA256SUMS を作る
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          python3 - <<'PY'
+          import shutil
+          shutil.make_archive("release/rowly-linux-x86_64", "gztar", root_dir="dist/linux")
+          shutil.make_archive("release/rowly-windows-x86_64", "zip", root_dir="dist/windows")
+          PY
+          cd release
+          sha256sum rowly-linux-x86_64.tar.gz rowly-windows-x86_64.zip > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          ls -l
+      - name: 成果物に Artifact Attestation を付ける
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release/rowly-linux-x86_64.tar.gz
+            release/rowly-windows-x86_64.zip
+            release/SHA256SUMS
+      - name: Artifact Attestation を検証する（失敗時はリリースしない）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for f in release/rowly-linux-x86_64.tar.gz release/rowly-windows-x86_64.zip release/SHA256SUMS; do
+            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY"
+          done

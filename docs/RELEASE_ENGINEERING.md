@@ -2,7 +2,7 @@
 
 Rowlyのビルドを再現可能にし、配布物の真正性を検証できるようにするため、MSRV、Cargo.lock、Python同梱物の更新、署名、PR前チェック、リリース前確認、設計原則の公開を一つの設計にまとめます。
 
-- 状態: 提案。「Cargo.lock（#222）」節と「Python周辺の信頼経路（#224）」節は利用者承認済み（2026-11-29、2026-12-05）。「署名とAttestation（#225）」は SHA-256・Artifact Attestation・検証の部分のみ承認済み（2026-12-09）。Windows のコード署名（Authenticode）は未決事項 3 の判断待ち。他の節は利用者未承認
+- 状態: 提案。「Cargo.lock（#222）」節と「Python周辺の信頼経路（#224）」節は利用者承認済み（2026-11-29、2026-12-05）。「署名とAttestation（#225）」は SHA-256・Artifact Attestation・検証の部分のみ承認済み（2026-12-09）。Windows のコード署名（Authenticode）は、2026-12-09の利用者決定により自己署名で実装する（未決事項 3）。他の節は利用者未承認
 - 確認日: 2026-11-29
 - 対象Issue:
   - #51 Windowsを公式対応OSとしUbuntuでも動作可能にする（親）
@@ -75,8 +75,9 @@ Rowlyは配布するapplicationなので `Cargo.lock` を追跡します。CIの
 
 1. releaseジョブで、ZIPまたはTAR.GZなど利用者へ渡る最終成果物ごとにSHA-256を生成し、`SHA256SUMS` にまとめます。
 2. GitHub Actionsのkeyless OIDCで、最終成果物と `SHA256SUMS` にArtifact Attestationを付与します。このジョブにだけ `id-token: write` と `attestations: write` を許可します。通常のCIは `contents: read` を維持します。
-3. Windowsの `.exe` は、信頼されたCode Signing CertificateでAuthenticode署名し、RFC 3161 timestampを付けます。署名後に成果物を組み立て、Attestationは署名後の最終成果物に付けます。自己署名証明書を一般公開の最終解にしません。
+3. Windowsの `.exe` は、Authenticode署名し、RFC 3161 timestampを付けます。署名後に成果物を組み立て、Attestationは署名後の最終成果物に付けます。2026-12-09の利用者決定により、当面は自己署名証明書（発行者名は `Tomiya`）で署名し、公開配布にも使います。自己署名は発行者の信頼を第三者が保証しません。そのため、Windowsの警告が出ること、Attestationで作成元を確かめられることを、利用者向けの配布文書に書きます。信頼された証明書へ切り替える判断は、未決事項3に従って後で行います。
 4. releaseジョブ内で `gh attestation verify` とAuthenticode検証を実行し、失敗時はreleaseを止めます。
+   - 署名に使う秘密鍵（PFX）と証明書のパスワードは GitHub の Secrets（`WINDOWS_SIGNING_PFX_BASE64`、`WINDOWS_SIGNING_PFX_PASSWORD`）に置きます。リポジトリには秘密鍵を置きません。公開証明書（`signing/rowly-signing-cert.pem`）だけをリポジトリに置き、署名の照合に使います。
 5. README とRelease notesに利用者向けの検証手順を書きます。
 
 採用しなかった案は、チェックサムのみで終える案です。作成元（誰が、どのworkflowから）を検証できないため、#225の要求を満たしません。macOS、Android、containerは、現状Rowlyの配布対象ではありません（[CI.md](CI.md) でmacOS CIは対象外）。配布対象に加える時点で、#225の該当節を適用します。
@@ -155,5 +156,5 @@ GUIコマンドとCommand IDは追加しません。#72の確認では、全GUI�
 
 1. MSRVジョブの実行OS。選択肢はUbuntuのみ、またはWindowsとUbuntuの両方です。推奨はUbuntuのみです。理由は、構文と依存のMSRV検査はOSに依存しにくく、CIコストを抑えられるためです。OS固有のcfgが問題になった場合に両OSへ広げます。
 2. 旧CA束で問題の証明書チェーン（eMudhra/emSign系）が信頼されないことを確認する具体的手順。選択肢は、(a) 該当チェーンの公開証明書を入手して `ssl` で検証する、(b) 古いcertifiと新しいcertifiで同じ検証を比較する。推奨は(b)です。理由は、対象証明書の入手経路をIssue本文が指定しておらず、前後比較なら外部入手物に依存せずに再現できるためです。
-3. Windows署名の方式。選択肢は、購入した公開用Code Signing Certificate、またはクラウド署名サービスです。推奨は後者ですが、費用と運用はKadokaの判断が必要です。Issue #225は信頼された証明書とRFC 3161 timestampを要求するだけで、調達方法は決めていません。
+3. Windows署名の方式。**2026-12-09の利用者決定: 当面は自己署名証明書（発行者名 `Tomiya`）で署名し、公開配布にも使う。** 信頼された証明書（購入した公開用Code Signing Certificate、またはクラウド署名サービス）への切り替えは、費用と運用を見て後で判断する。Issue #225は信頼された証明書を要求しているため、切り替えまでは #225 の完全な受け入れ条件は満たさない点を、Issueへ記録する。
 4. `check_local.py` の言語。推奨はPythonです（既存の `tools/` と同じで、Windows/Ubuntuの差を吸収しやすいため）。Issue #227は名称と実装言語を問いません。

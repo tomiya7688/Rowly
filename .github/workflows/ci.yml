@@ -120,6 +120,34 @@ jobs:
         with:
           name: rowly-windows-latest
           path: dist/windows
+      - name: osslsigncode を入れる
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osslsigncode
+      - name: Windows の .exe を自己署名する（RFC 3161 timestamp 付き）
+        env:
+          PFX_B64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+          PFX_PASS: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$PFX_B64" ] || [ -z "$PFX_PASS" ]; then
+            echo "署名用の secret が設定されていないため、リリースを止めます"
+            exit 1
+          fi
+          pfx="$RUNNER_TEMP/rowly-signing.pfx"
+          printf '%s' "$PFX_B64" | base64 -d > "$pfx"
+          for exe in dist/windows/rowly.exe dist/windows/rowly-excel-bridge.exe; do
+            osslsigncode sign -pkcs12 "$pfx" -pass "$PFX_PASS" -n Rowly -h sha256 \
+              -ts http://timestamp.digicert.com -in "$exe" -out "$exe.signed"
+            mv "$exe.signed" "$exe"
+          done
+          rm -f "$pfx"
+      - name: 署名を公開証明書で照合する（失敗時はリリースを止める）
+        shell: bash
+        run: |
+          set -euo pipefail
+          for exe in dist/windows/rowly.exe dist/windows/rowly-excel-bridge.exe; do
+            osslsigncode verify -CAfile signing/rowly-signing-cert.pem -in "$exe"
+          done
       - name: 最終成果物を ZIP / TAR.GZ にまとめ、SHA256SUMS を作る
         shell: bash
         run: |

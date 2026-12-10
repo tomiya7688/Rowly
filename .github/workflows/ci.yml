@@ -35,13 +35,19 @@ jobs:
         shell: bash
         run: |
           python3 -m venv "$RUNNER_TEMP/uvenv"
-          "$RUNNER_TEMP/uvenv/bin/pip" install --quiet uv
+          "$RUNNER_TEMP/uvenv/bin/pip" install --quiet --upgrade "pip>=26.2.2" "uv>=0.13.4"
           echo "$RUNNER_TEMP/uvenv/bin" >> "$GITHUB_PATH"
           export PATH="$RUNNER_TEMP/uvenv/bin:$PATH"
           uv python install 3.12.10
           py="$(uv python find 3.12.10)"
           echo "python-path=$py" >> "$GITHUB_OUTPUT"
           echo "$(dirname "$py")" >> "$GITHUB_PATH"
+      - name: pip と certifi を下限以上へ更新し、版をログへ出す
+        shell: bash
+        run: |
+          python -m pip install --upgrade "pip>=26.2.2" "certifi>=2026.10.19"
+          python -m pip --version
+          python -c "import certifi; print('certifi', certifi.__version__, certifi.where())"
       - name: Python runtime / build 依存を準備
         run: python -m pip install -r python/requirements.txt -r python/build-requirements.txt
       - name: Rust の整形を検証
@@ -89,3 +95,85 @@ jobs:
         env:
           MATRIX_RESULT: ${{ needs.rust-matrix.result }}
         run: test "$MATRIX_RESULT" = success
+
+  # タグ push のときだけ、利用者へ渡す最終成果物に SHA-256 と Artifact Attestation を付ける。
+  # 権限はこの job だけ id-token と attestations を持つ。通常の CI は contents: read のまま。
+  release:
+    name: release attestation
+    needs: rust-matrix
+    if: ${{ startsWith(github.ref, 'refs/tags/v') && needs.rust-matrix.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: rowly-ubuntu-latest
+          path: dist/linux
+      - uses: actions/download-artifact@v4
+        with:
+          name: rowly-windows-latest
+          path: dist/windows
+      - name: osslsigncode を入れる
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osslsigncode
+      - name: Windows の .exe を自己署名する（RFC 3161 timestamp 付き）
+        env:
+          PFX_B64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+          PFX_PASS: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$PFX_B64" ] || [ -z "$PFX_PASS" ]; then
+            echo "署名用の secret が設定されていないため、リリースを止めます"
+            exit 1
+          fi
+          pfx="$RUNNER_TEMP/rowly-signing.pfx"
+          printf '%s' "$PFX_B64" | base64 -d > "$pfx"
+          for exe in dist/windows/rowly.exe dist/windows/rowly-excel-bridge.exe; do
+            osslsigncode sign -pkcs12 "$pfx" -pass "$PFX_PASS" -n Rowly -h sha256 \
+              -ts http://timestamp.digicert.com -in "$exe" -out "$exe.signed"
+            mv "$exe.signed" "$exe"
+          done
+          rm -f "$pfx"
+      - name: 署名を公開証明書で照合する（失敗時はリリースを止める）
+        shell: bash
+        run: |
+          set -euo pipefail
+          for exe in dist/windows/rowly.exe dist/windows/rowly-excel-bridge.exe; do
+            osslsigncode verify -CAfile signing/rowly-signing-cert.pem -in "$exe"
+          done
+      - name: 最終成果物を ZIP / TAR.GZ にまとめ、SHA256SUMS を作る
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          python3 - <<'PY'
+          import shutil
+          shutil.make_archive("release/rowly-linux-x86_64", "gztar", root_dir="dist/linux")
+          shutil.make_archive("release/rowly-windows-x86_64", "zip", root_dir="dist/windows")
+          PY
+          cd release
+          sha256sum rowly-linux-x86_64.tar.gz rowly-windows-x86_64.zip > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          ls -l
+      - name: 成果物に Artifact Attestation を付ける
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release/rowly-linux-x86_64.tar.gz
+            release/rowly-windows-x86_64.zip
+            release/SHA256SUMS
+      - name: Artifact Attestation を検証する（失敗時はリリースしない）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for f in release/rowly-linux-x86_64.tar.gz release/rowly-windows-x86_64.zip release/SHA256SUMS; do
+            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY"
+          done

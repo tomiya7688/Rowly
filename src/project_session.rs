@@ -430,10 +430,10 @@ impl ProjectSession {
 
         if let Err(error) = package_result {
             let mut rollback_errors = Vec::new();
-            if let Some(snapshot) = &init_snapshot
-                && let Err(rollback) = snapshot.restore()
-            {
-                rollback_errors.push(rollback.to_string());
+            if let Some(snapshot) = &init_snapshot {
+                if let Err(rollback) = snapshot.restore() {
+                    rollback_errors.push(rollback.to_string());
+                }
             }
             if let Err(rollback) = manifest_snapshot.restore() {
                 rollback_errors.push(rollback.to_string());

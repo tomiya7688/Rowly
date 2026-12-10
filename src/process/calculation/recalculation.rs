@@ -46,19 +46,19 @@ impl CalculationEngine {
             let Some(binding) = self.bindings.get(&id).cloned() else {
                 continue;
             };
-            if let Some(target_cell) = binding.target.single_cell()
-                && document.cell_ref(target_cell).is_none()
-            {
-                let snapshots =
-                    self.dependency_snapshots_for_cells(document, &binding.dependencies);
-                self.store_result(
-                    id.clone(),
-                    None,
-                    CalculationStatus::Error(CalculationFailure::MissingCell(target_cell)),
-                    snapshots,
-                )?;
-                report.failed.push(id);
-                continue;
+            if let Some(target_cell) = binding.target.single_cell() {
+                if document.cell_ref(target_cell).is_none() {
+                    let snapshots =
+                        self.dependency_snapshots_for_cells(document, &binding.dependencies);
+                    self.store_result(
+                        id.clone(),
+                        None,
+                        CalculationStatus::Error(CalculationFailure::MissingCell(target_cell)),
+                        snapshots,
+                    )?;
+                    report.failed.push(id);
+                    continue;
+                }
             }
             if !force_all && binding.trigger == CalculationTrigger::Manual {
                 let snapshots = self.dependency_snapshots(document, &id);

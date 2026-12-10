@@ -209,13 +209,13 @@ impl CsvDocument {
         columns: usize,
         headers: Option<Vec<String>>,
     ) -> Result<Self, DocumentError> {
-        if let Some(headers) = &headers
-            && headers.len() != columns
-        {
-            return Err(DocumentError::Edit(format!(
-                "header count {} does not match column count {columns}",
-                headers.len()
-            )));
+        if let Some(headers) = &headers {
+            if headers.len() != columns {
+                return Err(DocumentError::Edit(format!(
+                    "header count {} does not match column count {columns}",
+                    headers.len()
+                )));
+            }
         }
         let total_rows = data_rows.saturating_add(usize::from(headers.is_some()));
         if total_rows.saturating_mul(columns) > MAX_NEW_TABLE_CELLS {

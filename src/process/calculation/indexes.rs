@@ -43,10 +43,10 @@ impl CalculationEngine {
                 if dependent_id == excluded_id || !visited_bindings.insert(dependent_id.clone()) {
                     continue;
                 }
-                if let Some(binding) = self.bindings.get(dependent_id)
-                    && let Some(target_cell) = binding.target.single_cell()
-                {
-                    pending_cells.push_back(target_cell);
+                if let Some(binding) = self.bindings.get(dependent_id) {
+                    if let Some(target_cell) = binding.target.single_cell() {
+                        pending_cells.push_back(target_cell);
+                    }
                 }
             }
         }

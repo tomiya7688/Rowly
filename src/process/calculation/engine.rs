@@ -53,12 +53,13 @@ impl CalculationEngine {
             return Err(CalculationError::DuplicateTarget(target_cell));
         }
 
-        if let Some(existing) = self.bindings.get(&id)
-            && existing.target == target
-            && expressions_are_equivalent(&existing.expression, &expression)
-            && existing.trigger == trigger
-        {
-            return Ok(existing.revision);
+        if let Some(existing) = self.bindings.get(&id) {
+            if existing.target == target
+                && expressions_are_equivalent(&existing.expression, &expression)
+                && existing.trigger == trigger
+            {
+                return Ok(existing.revision);
+            }
         }
 
         let binding_revision = self
@@ -104,10 +105,10 @@ impl CalculationEngine {
         for dependency in previous_dependencies {
             self.remove_dependency_index(dependency, &id);
         }
-        if let Some(previous_target) = previous_target
-            && previous_target != target_cell
-        {
-            self.target_bindings.remove(&previous_target);
+        if let Some(previous_target) = previous_target {
+            if previous_target != target_cell {
+                self.target_bindings.remove(&previous_target);
+            }
         }
 
         let binding = CalculationBinding {
@@ -251,10 +252,10 @@ impl CalculationEngine {
                     if !selected.insert(dependent_id.clone()) {
                         continue;
                     }
-                    if let Some(binding) = self.bindings.get(dependent_id)
-                        && let Some(target_cell) = binding.target.single_cell()
-                    {
-                        pending_cells.push_back(target_cell);
+                    if let Some(binding) = self.bindings.get(dependent_id) {
+                        if let Some(target_cell) = binding.target.single_cell() {
+                            pending_cells.push_back(target_cell);
+                        }
                     }
                 }
             }

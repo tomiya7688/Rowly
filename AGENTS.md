@@ -37,6 +37,7 @@ Claude、ChatGPT、Copilot、Codex と人間の開発者は、このファイル
 | Rowly DSLを変える | [`docs/DSL_REFERENCE.md`](docs/DSL_REFERENCE.md)、[`docs/DSL_BINDINGS.md`](docs/DSL_BINDINGS.md) |
 | 保存・Export・外部同期・状態遷移を変える | [`docs/PERSISTENCE_CONTRACT.md`](docs/PERSISTENCE_CONTRACT.md)、[`docs/MERGE_CONTRACT.md`](docs/MERGE_CONTRACT.md)、[`docs/SESSION_STATE_TRANSITIONS.md`](docs/SESSION_STATE_TRANSITIONS.md) |
 | Excel・配布・CIに触れる | [`docs/EXCEL.md`](docs/EXCEL.md)、[`docs/CI.md`](docs/CI.md)、[`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) |
+| サブエージェントで実装する・モデルを選ぶ | [`docs/SUBAGENT_POLICY.md`](docs/SUBAGENT_POLICY.md) |
 | Issueを選ぶ・優先度を付ける・引き継ぐ | [`docs/DEVELOPMENT_WORKFLOW.md`](docs/DEVELOPMENT_WORKFLOW.md)、[`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md)、[`docs/ISSUE_PRIORITIES.md`](docs/ISSUE_PRIORITIES.md) |
 | 設計を変える・新しい設計書を書く | 変更対象の設計書と影響する契約（[`docs/DESIGN_INDEX.md`](docs/DESIGN_INDEX.md) で引く）、[`docs/READY_CHECKLIST.md`](docs/READY_CHECKLIST.md) |
 

@@ -11,23 +11,32 @@ NEXT_TEXT = (
     "破壊的操作・課金・秘密・必須レビュー/CIの迂回は従来どおり確認する。"
 )
 
+# 毎ターン添えるサブエージェント方針の要点（詳細は docs/SUBAGENT_POLICY.md）
+SUBAGENT_TEXT = (
+    "[サブエージェント方針] 実装はサブエージェント(Agent)に任せる。"
+    "Agent の model は必ず指定する: 既定 haiku、高度な作業は sonnet、本当に複雑な作業だけ opus。"
+    "opus は prompt 先頭に [opus理由: ...] を書いた時だけ使う。"
+)
 
-# {"責務":{"main":"「次」だけの入力に読み替え指示を添える"},
-#  "処理":["入力JSONを読む","promptが「次」類なら追加文脈を出力する"],
+
+# {"責務":{"main":"毎ターンの入力にサブエージェント方針を添え、「次」だけの入力には読み替え指示も添える"},
+#  "処理":["入力JSONを読む","毎ターン方針の要点を追加文脈に入れる","promptが「次」類なら読み替え指示を追加する","追加文脈をJSONで出力する"],
 #  "引数":[],"戻り値":[],"副作用":{"stdout":"追加文脈のJSON"}}
 def main():
     try:
         data = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
     except ValueError:
         return
+    contexts = [SUBAGENT_TEXT]
     if str(data.get("prompt", "")).strip().lower() in NEXT_WORDS:
-        out = {
-            "hookSpecificOutput": {
-                "hookEventName": "UserPromptSubmit",
-                "additionalContext": NEXT_TEXT,
-            }
+        contexts.append(NEXT_TEXT)
+    out = {
+        "hookSpecificOutput": {
+            "hookEventName": "UserPromptSubmit",
+            "additionalContext": "\n".join(contexts),
         }
-        print(json.dumps(out, ensure_ascii=False))
+    }
+    print(json.dumps(out, ensure_ascii=False))
 
 
 main()

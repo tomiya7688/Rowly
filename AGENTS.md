@@ -37,7 +37,6 @@ Claude、ChatGPT、Copilot、Codex と人間の開発者は、このファイル
 | Rowly DSLを変える | [`docs/DSL_REFERENCE.md`](docs/DSL_REFERENCE.md)、[`docs/DSL_BINDINGS.md`](docs/DSL_BINDINGS.md) |
 | 保存・Export・外部同期・状態遷移を変える | [`docs/PERSISTENCE_CONTRACT.md`](docs/PERSISTENCE_CONTRACT.md)、[`docs/MERGE_CONTRACT.md`](docs/MERGE_CONTRACT.md)、[`docs/SESSION_STATE_TRANSITIONS.md`](docs/SESSION_STATE_TRANSITIONS.md) |
 | Excel・配布・CIに触れる | [`docs/EXCEL.md`](docs/EXCEL.md)、[`docs/CI.md`](docs/CI.md)、[`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) |
-| サブエージェントで実装する・モデルを選ぶ | [`docs/SUBAGENT_POLICY.md`](docs/SUBAGENT_POLICY.md) |
 | Issueを選ぶ・優先度を付ける・引き継ぐ | [`docs/DEVELOPMENT_WORKFLOW.md`](docs/DEVELOPMENT_WORKFLOW.md)、[`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md)、[`docs/ISSUE_PRIORITIES.md`](docs/ISSUE_PRIORITIES.md) |
 | 設計を変える・新しい設計書を書く | 変更対象の設計書と影響する契約（[`docs/DESIGN_INDEX.md`](docs/DESIGN_INDEX.md) で引く）、[`docs/READY_CHECKLIST.md`](docs/READY_CHECKLIST.md) |
 
@@ -49,9 +48,9 @@ Claude、ChatGPT、Copilot、Codex と人間の開発者は、このファイル
 
 ## サブエージェントの使い方
 
-- 方針の正本: `~/.claude/CLAUDE.md` の「サブエージェントは全体の使用量が減るなら積極的に使ってよい」。
-- 広範囲のファイル検索・コード調査、長いログやテスト出力・差分の要約、複数ファイルの棚卸しは、読み取り専用のサブエージェントに分け、結論だけを受け取る。
-- 数回のツール呼び出しで済む作業、同じファイルを複数のエージェントが同時に編集する作業は、サブエージェントに分けない。
-- サブエージェントから別のサブエージェントを起動しない（入れ子禁止）。
+- 実装（コード・テスト・スクリプトの作成と修正）は必ずサブエージェントが行う。主担当は設計・依頼文・結果の確認を受け持つ。
+- 担当: `implementer`（haiku、基本）、`implementer-sonnet`（複数ファイル・込み入った不具合）、`implementer-opus`（設計をまたぐ難所。指定を許可済み）。
+- 調査や長い出力の要約は読み取り専用のサブエージェントに分け、結論だけを受け取る。
+- 同じファイルを複数のエージェントに同時に編集させない。サブエージェントから別のサブエージェントを起動しない。
 - 返ってきた結果は、重要な点だけ主担当が原典で確認する。
 

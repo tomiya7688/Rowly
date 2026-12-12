@@ -27,7 +27,9 @@ packaged Rowly だけで実 XLSX fixture を import / export
 
 `fail-fast: false` により、片方の OS が失敗しても他方の検証を打ち切らない。各 OS ジョブには20分の上限を設定する。
 
-従来のチェック名 `rust` は集約ジョブとして維持する。`always()` で両 OS の結果を評価し、matrix 全体が `success` のときだけ成功する。失敗・キャンセル・スキップを成功とみなさない。既存のブランチ保護設定自体はこの変更で更新しない。
+`msrv` は宣言済みMSRV（Rust 1.85.0）でRowly本体がコンパイルできることを確かめる。Ubuntu で `cargo check --locked --all-targets --all-features` を実行する。1.85 で使えない構文を入れると失敗する。`rust-version` を上げるPRは、このジョブの版と本文書を同時に更新する。
+
+従来のチェック名 `rust` は集約ジョブとして維持する。`always()` で両 OS と `msrv` の結果を評価し、すべて `success` のときだけ成功する。失敗・キャンセル・スキップを成功とみなさない。既存のブランチ保護設定自体はこの変更で更新しない。
 
 ワークフローの権限は `contents: read` に限定し、checkout 後の Git 設定に認証情報を保持しない。
 

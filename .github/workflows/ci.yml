@@ -83,18 +83,35 @@ jobs:
           path: target/rowly-dist
           if-no-files-found: error
 
+  # 宣言済みMSRV（Cargo.toml の rust-version = 1.85）で本体がコンパイルできることを確かめる。
+  # 1.85 で使えない構文を入れると、このジョブが失敗する。
+  msrv:
+    name: msrv (Rust 1.85.0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Rust 1.85.0 を用意
+        uses: dtolnay/rust-toolchain@1.85.0
+      - name: MSRV で cargo check を実行
+        run: cargo check --locked --all-targets --all-features
+
   # 従来の required check 名を維持し、片方の OS だけの成功で通過させない。
+  # MSRV ジョブも含め、どれか一つでも成功以外なら失敗にする。
   rust:
     name: rust
-    needs: rust-matrix
+    needs: [rust-matrix, msrv]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Windows と Ubuntu の両方の成功を確認
+      - name: Windows・Ubuntu・MSRV の成功を確認
         env:
           MATRIX_RESULT: ${{ needs.rust-matrix.result }}
-        run: test "$MATRIX_RESULT" = success
+          MSRV_RESULT: ${{ needs.msrv.result }}
+        run: test "$MATRIX_RESULT" = success && test "$MSRV_RESULT" = success
 
   # タグ push のときだけ、利用者へ渡す最終成果物に SHA-256 と Artifact Attestation を付ける。
   # 権限はこの job だけ id-token と attestations を持つ。通常の CI は contents: read のまま。

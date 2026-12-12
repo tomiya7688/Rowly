@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import hashlib
 import importlib.metadata as metadata
 import json
 import platform
@@ -123,6 +124,25 @@ PyInstaller: https://pyinstaller.org/
 #   副作用: [指定outputとtarget/excel-backend-packageを削除・再作成し、build subprocessを起動する。]
 #   エラー: [必要Python version・build出力・依存packageに問題がある場合はbuild errorで停止する。]
 # }
+# {
+#   責務: [report_ca_bundle: 同梱に使う certifi の版と CA 束のハッシュを確認し、下限より古ければ失敗させる。]
+#   引数: [なし]
+#   戻り値: [None: 確認が通れば値を返さない。]
+#   副作用: [certifi の版と CA 束の SHA-256 を標準出力へ書く。]
+#   エラー: [certifi が無い、または下限より古い場合は SystemExit を送出する。]
+# }
+def report_ca_bundle() -> None:
+    minimum = (2026, 10, 19)
+    version = metadata.version("certifi")
+    installed = tuple(int(part) for part in version.split(".")[:3])
+    if installed < minimum:
+        raise SystemExit(f"certifi {version} is older than required 2026.10.19")
+    import certifi
+
+    digest = hashlib.sha256(Path(certifi.where()).read_bytes()).hexdigest()
+    print(f"certifi {version} CA bundle {certifi.where()} sha256={digest}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=ROOT / "dist" / "rowly")
@@ -151,7 +171,7 @@ def main() -> None:
         shutil.rmtree(build_root)
     bridge_dist = build_root / "dist"
 
-    run("cargo", "build", "--release")
+    run("cargo", "build", "--release", "--locked")
     run(
         sys.executable,
         "-m",
@@ -180,6 +200,7 @@ def main() -> None:
     if not bridge.is_file():
         raise SystemExit(f"bundled Excel backend was not created: {bridge}")
 
+    report_ca_bundle()
     shutil.copy2(rowly, output / ROWLY_NAME)
     shutil.copy2(bridge, output / BRIDGE_NAME)
     copied_licenses = copy_distribution_licenses(output)

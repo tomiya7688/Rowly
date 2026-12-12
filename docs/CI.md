@@ -8,6 +8,8 @@ Windows を公式対応 OS、Ubuntu を準対応 OS とする。CI の両 OS 実
 
 `.github/workflows/ci.yml` は既存の `push` / `pull_request` を対象とし、Rust stable と Python 3.12 を使って `windows-latest` / `ubuntu-latest` の両方で検証する。ランナーの具体的な OS イメージや Rust のパッチバージョンは固定せず、各実行のログで確認する。
 
+Python は配布仕様どおり 3.12.10 に固定する（[DISTRIBUTION.md](DISTRIBUTION.md)）。Windows は `actions/setup-python` で取得する。Ubuntu では、そのイメージで 3.12.10 が提供されないため、`astral-sh/setup-uv` と `uv python install 3.12.10` で同じ版を取得する。
+
 ## ジョブ構成
 
 `rust-matrix` は OS ごとに次の処理を実行する。
@@ -15,9 +17,9 @@ Windows を公式対応 OS、Ubuntu を準対応 OS とする。CI の両 OS 実
 ```text
 固定版 Python runtime / openpyxl / PyInstaller 依存の準備
 cargo fmt --all -- --check
-cargo clippy --all-targets --all-features -- -D warnings
-cargo build --all-targets --all-features
-cargo test --all-targets --all-features
+cargo clippy --locked --all-targets --all-features -- -D warnings
+cargo build --locked --all-targets --all-features
+cargo test --locked --all-targets --all-features
 release Rowly + bundled Excel bridge の配布相当成果物をビルド
 packaged Rowly だけで実 XLSX fixture を import / export
 生成 CSV を CsvDocument で再 open して値を検証
@@ -25,7 +27,9 @@ packaged Rowly だけで実 XLSX fixture を import / export
 
 `fail-fast: false` により、片方の OS が失敗しても他方の検証を打ち切らない。各 OS ジョブには20分の上限を設定する。
 
-従来のチェック名 `rust` は集約ジョブとして維持する。`always()` で両 OS の結果を評価し、matrix 全体が `success` のときだけ成功する。失敗・キャンセル・スキップを成功とみなさない。既存のブランチ保護設定自体はこの変更で更新しない。
+`msrv` は宣言済みMSRV（Rust 1.85.0）でRowly本体がコンパイルできることを確かめる。Ubuntu で `cargo check --locked --all-targets --all-features` を実行する。1.85 で使えない構文を入れると失敗する。`rust-version` を上げるPRは、このジョブの版と本文書を同時に更新する。
+
+従来のチェック名 `rust` は集約ジョブとして維持する。`always()` で両 OS と `msrv` の結果を評価し、すべて `success` のときだけ成功する。失敗・キャンセル・スキップを成功とみなさない。既存のブランチ保護設定自体はこの変更で更新しない。
 
 ワークフローの権限は `contents: read` に限定し、checkout 後の Git 設定に認証情報を保持しない。
 

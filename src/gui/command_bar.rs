@@ -268,14 +268,16 @@ impl RowlyApp {
         if delete_column_requested {
             self.delete_column();
         }
-        if (insert_row_requested
+        if insert_row_requested
             || delete_row_requested
             || insert_column_requested
-            || delete_column_requested)
-            && let Some(document) = self.document.as_ref()
-            && let Err(error) = self.calculation_engine.recalculate_all(document)
+            || delete_column_requested
         {
-            self.status = error.to_string();
+            if let Some(document) = self.document.as_ref() {
+                if let Err(error) = self.calculation_engine.recalculate_all(document) {
+                    self.status = error.to_string();
+                }
+            }
         }
         if navigate_requested {
             self.navigate_to_cell();

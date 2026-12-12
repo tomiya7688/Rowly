@@ -295,10 +295,10 @@ pub(super) fn draw_cartesian(
             match &point.value {
                 PointValue::Number(_) if kind == ChartKind::Scatter && point.x.is_none() => {}
                 PointValue::Number(value) => {
-                    if let Some(prev) = previous
-                        && missing_prefix[index] > missing_prefix[prev + 1]
-                    {
-                        flush(&mut run, out);
+                    if let Some(prev) = previous {
+                        if missing_prefix[index] > missing_prefix[prev + 1] {
+                            flush(&mut run, out);
+                        }
                     }
                     previous = Some(index);
                     plotted += 1;

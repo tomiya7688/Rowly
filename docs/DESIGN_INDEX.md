@@ -64,7 +64,7 @@
 | --- | --- | --- |
 | ビルド・配布・サプライチェーン | [`RELEASE_ENGINEERING.md`](RELEASE_ENGINEERING.md)、[`CI.md`](CI.md)、[`DISTRIBUTION.md`](DISTRIBUTION.md)、[`LICENSING.md`](LICENSING.md) | #51 #72 #81 #220 #221 #222 #224 #225 #227 |
 | Issue運用・優先度・共同開発 | [`DEVELOPMENT_WORKFLOW.md`](DEVELOPMENT_WORKFLOW.md)、[`ISSUE_PRIORITIES.md`](ISSUE_PRIORITIES.md)、[`READY_CHECKLIST.md`](READY_CHECKLIST.md) | #204 #210 #211 |
-| 製品の動機 | [`WHY_ROWLY.md`](WHY_ROWLY.md) | #81 |
+| 製品の動機・設計原則（公開用） | [`WHY_ROWLY.md`](WHY_ROWLY.md)、[`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) | #81 |
 
 ## 設計書が無い、または対象が曖昧なIssue
 

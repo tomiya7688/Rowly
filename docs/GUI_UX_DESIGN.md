@@ -1,6 +1,6 @@
 # GUIの使いやすさの設計（Excelの代わりに使う画面）
 
-この文書は、Rowly のGUIを「Excelの操作を真似る画面」ではなく、「Excelを使わずに表データを扱える画面」として設計するための方針です。製品の動機は [WHY_ROWLY.md](WHY_ROWLY.md) を正本とし、GUIの土台の契約は [GUI_FOUNDATIONS.md](GUI_FOUNDATIONS.md) を正本とします。
+この文書は、Rowly のGUIを「Excelの代わりになる画面」ではなく、「Excelを使わなくて済む画面」として設計するための方針です。目標は [WHY_ROWLY.md](WHY_ROWLY.md) の「Excelを世界から消し去る」であり、Excelを代替することではありません。製品の動機は [WHY_ROWLY.md](WHY_ROWLY.md) を正本とし、GUIの土台の契約は [GUI_FOUNDATIONS.md](GUI_FOUNDATIONS.md) を正本とします。
 
 ## 要約
 
@@ -39,7 +39,6 @@ Rowly のGUIは、CSVを開いてすぐ編集でき、変更の範囲と保存�
 1. **Excel互換のキーを残すか。** 選択肢: (a) 主要なキーはExcelと同じにする、(b) Rowly独自の操作にする。推奨は(a)です。理由は、乗り換えの障壁を下げられるためです。
 2. **Ctrl+Space（行・列選択）と日本語IMEの衝突。** 選択肢: (a) Shift+Space/Ctrl+Spaceのまま、(b) 別キー。推奨は(a)で、IME有効時の確認を行います。
 3. **Command Paletteの起動キー。** 推奨はCtrl+Shift+Pです。
-4. **「Excelの操作性を否定しない」の扱い。** [DESIGN_PRINCIPLES.md](DESIGN_PRINCIPLES.md) の原則6は「Excelの操作性を否定せず」ですが、WHY_ROWLY は「Excelを代替することを目標にしない」としています。どちらを優先するかを決めてください。
 
 ## 受け入れ条件
 

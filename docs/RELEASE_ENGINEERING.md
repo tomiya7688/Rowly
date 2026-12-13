@@ -99,7 +99,7 @@ Windows版のrelease candidateを、代表的なCSVとプロジェクトで実�
 
 ### 設計原則文書の公開（#81）
 
-日本語版を正本とし、コードのApache-2.0と別に、文書をCC BY 4.0で公開します。中心原則（Canonical Data、Editor、Viewer、フォークへの相互運用のお願い）の内容は [DATA_MODEL_PRINCIPLES.md](DATA_MODEL_PRINCIPLES.md) と [WHY_ROWLY.md](WHY_ROWLY.md) を正本とし、本書では複製しません。ライセンスの記載先は [LICENSING.md](LICENSING.md) の「文書」節です。
+日本語版を正本とします。公開用の設計原則文書（`DESIGN_PRINCIPLES.md`）には CC BY 4.0 を付けず、リポジトリの Apache-2.0 に従います。中心原則（Canonical Data、Editor、Viewer、フォークへの相互運用のお願い）の内容は [DATA_MODEL_PRINCIPLES.md](DATA_MODEL_PRINCIPLES.md) と [WHY_ROWLY.md](WHY_ROWLY.md) を正本とし、本書では複製しません。ライセンスの記載先は [LICENSING.md](LICENSING.md) の「文書」節です。
 
 ## 利用者から見た操作
 
@@ -149,7 +149,7 @@ GUIコマンドとCommand IDは追加しません。#72の確認では、全GUI�
 | #225 | 最終成果物の検証が通らないとreleaseされない | releaseジョブ、検証コマンドの実行 |
 | #227 | 意図的な構文エラーと短いテスト失敗を検出。所要時間と未検証範囲を記録 | 単体（入口の分岐）、Windowsでの実操作 |
 | #72 | RC相当GUIでの実施、blocker未処理なし、日本語の記録 | GUI実操作（Kadoka） |
-| #81 | CC BY 4.0の明記、日本語正本 | 文書レビュー |
+| #81 | 日本語正本、公開用文書（CC BY 4.0は付けない） | 文書レビュー |
 | #51 | WindowsとUbuntuを別々に記録 | CI、起動確認 |
 
 ## 未決事項

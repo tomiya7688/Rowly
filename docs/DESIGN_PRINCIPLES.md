@@ -20,8 +20,4 @@ Rowly は、データを表計算ソフトの一つのファイルに閉じ込�
 - 動機と背景: [WHY_ROWLY.md](WHY_ROWLY.md)
 - データ・計算・表示の規則: [DATA_MODEL_PRINCIPLES.md](DATA_MODEL_PRINCIPLES.md)
 
-## 利用条件
-
-この文書は、クリエイティブ・コモンズ 表示 4.0 国際ライセンス（CC BY 4.0）で公開します。ライセンス本文は <https://creativecommons.org/licenses/by/4.0/deed.ja> を正本とします。
-
-コードのライセンス（Apache-2.0）とは別に、この文書だけに CC BY 4.0 を適用します。
+この文書のライセンスは、リポジトリ直下の `LICENSE`（Apache-2.0）に従います。

@@ -6,7 +6,82 @@ use super::{
 };
 use crate::process::CellRef;
 
+/// 列見出しの絞り込みボタンの幅
+const FILTER_BUTTON_WIDTH: f32 = 22.0;
+
 impl RowlyApp {
+    /// ```text
+    /// 責務: [
+    /// show_filter_popup: 列の絞り込みポップアップ（値ごとのチェック・すべて選択・OK・解除）を描画する
+    /// ]
+    /// 処理: [
+    /// 1: ポップアップが開いていなければ何もしない
+    /// 2: 値ごとのチェックボックスと、すべて選択のトグルを表示する
+    /// 3: OKで条件を適用、解除でその列の条件を消し、どちらも閉じる
+    /// ]
+    /// 引数: [
+    /// view: 表示だけの状態
+    /// ctx: egui文脈
+    /// document: 読み取り専用の文書（絞り込み後の対応表を作り直すために使う）
+    /// ]
+    /// 戻り値: [
+    /// (): 表示だけの状態を更新する。CSVは変更しない
+    /// ]
+    /// ```
+    fn show_filter_popup(
+        view: &mut super::view_order::ViewOrderState,
+        ctx: &egui::Context,
+        document: &crate::process::CsvDocument,
+    ) {
+        let Some(popup) = view.popup_mut().as_mut() else {
+            return;
+        };
+        let column = popup.column;
+        let mut apply = false;
+        let mut clear = false;
+        let mut close = false;
+        egui::Window::new(format!("列 {} の絞り込み", column + 1))
+            .id(egui::Id::new("view_filter_popup"))
+            .collapsible(false)
+            .resizable(false)
+            .show(ctx, |ui| {
+                let mut all_checked = popup.items.iter().all(|(_, checked)| *checked);
+                if ui.checkbox(&mut all_checked, "すべて選択").changed() {
+                    for item in &mut popup.items {
+                        item.1 = all_checked;
+                    }
+                }
+                ui.separator();
+                egui::ScrollArea::vertical()
+                    .max_height(240.0)
+                    .show(ui, |ui| {
+                        for (value, checked) in &mut popup.items {
+                            let text = if value.is_empty() {
+                                "(空白)"
+                            } else {
+                                value.as_str()
+                            };
+                            ui.checkbox(checked, text);
+                        }
+                    });
+                ui.separator();
+                ui.horizontal(|ui| {
+                    apply = ui.button("OK").clicked();
+                    clear = ui.button("解除").clicked();
+                    close = ui.button("閉じる").clicked();
+                });
+            });
+        if apply {
+            view.apply_popup();
+        } else if clear {
+            view.clear_filter(column);
+            *view.popup_mut() = None;
+        } else if close {
+            *view.popup_mut() = None;
+        }
+        view.refresh(document);
+    }
+
     // {
     //   責務: [show_editor_grid: CSVのrow・column・cellをvirtualized table gridとして描画し編集操作を処理する。]
     //   処理: [visible row/columnを描画し、selection・inline edit・allowed value候補・cell commitを更新する。]
@@ -19,6 +94,8 @@ impl RowlyApp {
         // 表示だけの並べ替え対応表を文書の現状に合わせる（文書は変更しない）
         self.view.refresh(document);
         let row_count = document.row_count();
+        // 絞り込みで隠れた行を除いた表示行数
+        let display_rows = self.view.display_row_count(row_count);
         let column_count = document.column_count();
         let total_width = GUTTER_WIDTH + column_count as f32 * CELL_WIDTH;
         let allowed_values = document
@@ -36,6 +113,8 @@ impl RowlyApp {
         if let Some(text) = self.view.status_text(self.selection.row()) {
             ui.label(text);
         }
+
+        Self::show_filter_popup(&mut self.view, ui.ctx(), document);
 
         egui::ScrollArea::horizontal()
             .id_salt("table_grid_horizontal")
@@ -56,13 +135,24 @@ impl RowlyApp {
                     for column in first_column..last_column {
                         let label = column_label(column);
                         let selected = self.selection.column() == column;
-                        if ui
+                        let filtered = self.view.filter_for(column).is_some();
+                        let sort_clicked = ui
                             .add_sized(
-                                [CELL_WIDTH, ROW_HEIGHT],
+                                [CELL_WIDTH - FILTER_BUTTON_WIDTH, ROW_HEIGHT],
                                 egui::Button::new(label).selected(selected),
                             )
-                            .clicked()
-                        {
+                            .clicked();
+                        // 絞り込みボタン。押すとその列の値の一覧を開く（絞り込み中は強調）
+                        let filter_clicked = ui
+                            .add_sized(
+                                [FILTER_BUTTON_WIDTH, ROW_HEIGHT],
+                                egui::Button::new("▼").selected(filtered),
+                            )
+                            .clicked();
+                        if filter_clicked {
+                            self.view.open_popup(document, column);
+                        }
+                        if sort_clicked {
                             // 列見出しのクリックで表示だけの並べ替えを切り替える
                             self.view.toggle(column);
                             self.view.refresh(document);
@@ -83,7 +173,7 @@ impl RowlyApp {
                 egui::ScrollArea::vertical()
                     .id_salt("table_grid_vertical")
                     .auto_shrink([false, false])
-                    .show_rows(ui, ROW_HEIGHT, row_count, |ui, visible_rows| {
+                    .show_rows(ui, ROW_HEIGHT, display_rows, |ui, visible_rows| {
                         for display_row in visible_rows {
                             // 表示行を文書の行番号へ戻す。以降の選択・編集・書込みは文書の行番号を使う
                             let row = self.view.document_row(display_row);

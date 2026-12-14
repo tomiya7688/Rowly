@@ -1,6 +1,7 @@
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
+use crate::process::view_filter::{ViewFilter, distinct_values};
 use crate::process::{CsvDocument, SortDirection, SortKey, SortKind};
 
 /// ```text
@@ -26,6 +27,10 @@ pub enum ViewSortDirection {
 /// view_sort: 並べ替え中の列と方向。未設定なら元の順序
 /// view_order: 表示位置（データ行の先頭から）ごとの文書行番号。1以上
 /// signature: view_orderを作った時点の文書の指紋。変化したら作り直す
+/// filters: 列ごとの表示絞り込み（複数列はAND）
+/// mapped: 対応表を使うか（並べ替えか絞り込みが有効）。有効なら全行が隠れても空の表を使う
+/// total_rows: 絞り込み前のデータ行数（状態表示用）
+/// popup: 開いている絞り込みポップアップ
 /// ]
 /// 補足: [
 /// CSV文書は一切変更しない。文書を読むだけである
@@ -36,6 +41,25 @@ pub struct ViewOrderState {
     view_sort: Option<(usize, ViewSortDirection)>,
     view_order: Vec<usize>,
     signature: Option<u64>,
+    filters: Vec<ViewFilter>,
+    mapped: bool,
+    total_rows: usize,
+    popup: Option<FilterPopup>,
+}
+
+/// ```text
+/// 責務: [
+/// FilterPopup: 開いている絞り込みポップアップの列と、値ごとのチェック状態を保持する
+/// ]
+/// フィールド: [
+/// column: 対象列（0始まり）
+/// items: (値, チェック済みか) の一覧
+/// ]
+/// ```
+#[derive(Clone, Debug)]
+pub struct FilterPopup {
+    pub column: usize,
+    pub items: Vec<(String, bool)>,
 }
 
 impl ViewOrderState {
@@ -86,9 +110,10 @@ impl ViewOrderState {
     /// refresh: 文書の内容に合わせて対応表を必要なときだけ作り直す
     /// ]
     /// 処理: [
-    /// 1: 並べ替えなし、または列が表の外なら対応表を空にする
-    /// 2: 行数と並べ替え列の内容から指紋を作り、前回と同じなら何もしない
-    /// 3: plan_sort_rowsで文書を変更せずに行順を計算する
+    /// 1: 並べ替えも絞り込みも無ければ対応表を空にして終える
+    /// 2: 行数・並べ替え列・絞り込み列の内容と条件から指紋を作り、前回と同じなら何もしない
+    /// 3: plan_sort_rowsで文書を変更せずに行順を計算する（並べ替えなしは文書順）
+    /// 4: 絞り込みに合わない行を表示の一覧から除く（文書からは削除しない）
     /// ]
     /// 引数: [
     /// document: 読み取り専用の文書
@@ -98,35 +123,193 @@ impl ViewOrderState {
     /// ]
     /// ```
     pub fn refresh(&mut self, document: &CsvDocument) {
-        let Some((column, direction)) = self.view_sort else {
+        // 表の外の列の絞り込みは無効として捨てる
+        self.filters
+            .retain(|filter| filter.column < document.column_count());
+        if self.view_sort.is_none() && self.filters.is_empty() {
             self.view_order.clear();
             self.signature = None;
+            self.mapped = false;
+            self.total_rows = document.row_count().saturating_sub(1);
             return;
-        };
+        }
         let mut hasher = DefaultHasher::new();
         document.row_count().hash(&mut hasher);
         document.column_count().hash(&mut hasher);
-        for row in 1..document.row_count() {
-            document.cell(row, column).hash(&mut hasher);
+        if let Some((column, direction)) = self.view_sort {
+            column.hash(&mut hasher);
+            (direction == ViewSortDirection::Ascending).hash(&mut hasher);
+            for row in 1..document.row_count() {
+                document.cell(row, column).hash(&mut hasher);
+            }
+        }
+        for filter in &self.filters {
+            filter.column.hash(&mut hasher);
+            filter.allowed.hash(&mut hasher);
+            for row in 1..document.row_count() {
+                document.cell(row, filter.column).hash(&mut hasher);
+            }
         }
         let signature = hasher.finish();
+        self.mapped = true;
+        self.total_rows = document.row_count().saturating_sub(1);
         if self.signature == Some(signature) {
             return;
         }
         self.signature = Some(signature);
-        let direction = match direction {
-            ViewSortDirection::Ascending => SortDirection::Ascending,
-            ViewSortDirection::Descending => SortDirection::Descending,
-        };
-        let key = SortKey {
-            column,
-            direction,
-            kind: SortKind::Raw,
-        };
-        self.view_order = match document.plan_sort_rows(&[key]) {
-            Ok(plan) => plan.order().to_vec(),
-            Err(_) => Vec::new(),
-        };
+        // 並べ替えなしは文書順、ありはplan_sort_rowsの順
+        let mut order: Vec<usize> = (1..document.row_count()).collect();
+        if let Some((column, direction)) = self.view_sort {
+            let direction = match direction {
+                ViewSortDirection::Ascending => SortDirection::Ascending,
+                ViewSortDirection::Descending => SortDirection::Descending,
+            };
+            let key = SortKey {
+                column,
+                direction,
+                kind: SortKind::Raw,
+            };
+            if let Ok(plan) = document.plan_sort_rows(&[key]) {
+                order = plan.order().to_vec();
+            }
+        }
+        let filters = &self.filters;
+        order.retain(|&row| {
+            filters
+                .iter()
+                .all(|filter| filter.is_visible(document.cell(row, filter.column).unwrap_or("")))
+        });
+        self.view_order = order;
+    }
+
+    /// ```text
+    /// 責務: [
+    /// display_row_count: 見出しを含む表示行数を返す
+    /// ]
+    /// 引数: [
+    /// document_rows: 文書の行数（見出し含む）
+    /// ]
+    /// 戻り値: [
+    /// usize: 対応表があれば見出し+表示中のデータ行数、なければ文書の行数
+    /// ]
+    /// ```
+    pub fn display_row_count(&self, document_rows: usize) -> usize {
+        if self.mapped {
+            1 + self.view_order.len()
+        } else {
+            document_rows
+        }
+    }
+
+    /// ```text
+    /// 責務: [
+    /// filter_for: 列に設定中の絞り込みを返す
+    /// ]
+    /// 引数: [
+    /// column: 列（0始まり）
+    /// ]
+    /// 戻り値: [
+    /// Option<&ViewFilter>: 設定中ならSome
+    /// ]
+    /// ```
+    pub fn filter_for(&self, column: usize) -> Option<&ViewFilter> {
+        self.filters.iter().find(|filter| filter.column == column)
+    }
+
+    /// ```text
+    /// 責務: [
+    /// set_filter: 列の絞り込みを設定する。全値を残すなら絞り込みなしと同じなので解除する
+    /// ]
+    /// 引数: [
+    /// column: 列（0始まり）
+    /// allowed: 残す値
+    /// all_values: その列の全ての値
+    /// ]
+    /// 戻り値: [
+    /// (): 状態だけを更新する。文書は変更しない
+    /// ]
+    /// ```
+    pub fn set_filter(&mut self, column: usize, allowed: Vec<String>, all_values: &[String]) {
+        self.clear_filter(column);
+        if all_values.iter().all(|value| allowed.contains(value)) {
+            return;
+        }
+        self.filters.push(ViewFilter { column, allowed });
+        self.signature = None;
+    }
+
+    /// ```text
+    /// 責務: [
+    /// clear_filter: 列の絞り込みを解除する
+    /// ]
+    /// 引数: [
+    /// column: 列（0始まり）
+    /// ]
+    /// 戻り値: [
+    /// (): 状態だけを更新する
+    /// ]
+    /// ```
+    pub fn clear_filter(&mut self, column: usize) {
+        self.filters.retain(|filter| filter.column != column);
+        self.signature = None;
+    }
+
+    /// ```text
+    /// 責務: [
+    /// open_popup: 列の絞り込みポップアップを開き、現在の条件でチェックを初期化する
+    /// ]
+    /// 引数: [
+    /// document: 読み取り専用の文書
+    /// column: 列（0始まり）
+    /// ]
+    /// 戻り値: [
+    /// (): popupを設定する
+    /// ]
+    /// ```
+    pub fn open_popup(&mut self, document: &CsvDocument, column: usize) {
+        let items = distinct_values(document, column)
+            .into_iter()
+            .map(|value| {
+                let checked = self
+                    .filter_for(column)
+                    .is_none_or(|filter| filter.is_visible(&value));
+                (value, checked)
+            })
+            .collect();
+        self.popup = Some(FilterPopup { column, items });
+    }
+
+    /// ```text
+    /// 責務: [
+    /// popup_mut: 開いているポップアップを可変で返す
+    /// ]
+    /// 戻り値: [
+    /// &mut Option<FilterPopup>: ポップアップ状態
+    /// ]
+    /// ```
+    pub fn popup_mut(&mut self) -> &mut Option<FilterPopup> {
+        &mut self.popup
+    }
+
+    /// ```text
+    /// 責務: [
+    /// apply_popup: ポップアップのチェック状態を絞り込みとして適用して閉じる
+    /// ]
+    /// 戻り値: [
+    /// (): 状態だけを更新する。文書は変更しない
+    /// ]
+    /// ```
+    pub fn apply_popup(&mut self) {
+        if let Some(popup) = self.popup.take() {
+            let all: Vec<String> = popup.items.iter().map(|(value, _)| value.clone()).collect();
+            let allowed = popup
+                .items
+                .into_iter()
+                .filter(|(_, checked)| *checked)
+                .map(|(value, _)| value)
+                .collect();
+            self.set_filter(popup.column, allowed, &all);
+        }
     }
 
     /// ```text
@@ -148,6 +331,9 @@ impl ViewOrderState {
     pub fn document_row(&self, display_row: usize) -> usize {
         if display_row == 0 {
             return 0;
+        }
+        if !self.mapped {
+            return display_row;
         }
         self.view_order
             .get(display_row - 1)
@@ -175,6 +361,9 @@ impl ViewOrderState {
         if document_row == 0 {
             return 0;
         }
+        if !self.mapped {
+            return document_row;
+        }
         self.view_order
             .iter()
             .position(|&row| row == document_row)
@@ -188,7 +377,7 @@ impl ViewOrderState {
     /// 処理: [
     /// 1: 対応表が無ければ従来どおり文書行に差分を足す（下端はset_selection側で丸める）
     /// 2: あれば表示位置に差分を足し、先頭行と最終行の範囲に収める
-    /// 3: 表示位置を文書行へ戻す
+    /// 3: 表示位置を文書行へ戻す（絞り込みで隠れた行は飛ばす）
     /// ]
     /// 引数: [
     /// document_row: 現在の文書行
@@ -199,7 +388,7 @@ impl ViewOrderState {
     /// ]
     /// ```
     pub fn neighbor_row(&self, document_row: usize, delta: isize) -> usize {
-        if self.view_order.is_empty() {
+        if !self.mapped {
             return document_row.saturating_add_signed(delta);
         }
         let last = self.view_order.len();
@@ -237,17 +426,37 @@ impl ViewOrderState {
     /// ]
     /// ```
     pub fn status_text(&self, selected_document_row: usize) -> Option<String> {
-        let (column, direction) = self.view_sort?;
-        let label = match direction {
-            ViewSortDirection::Ascending => "昇順",
-            ViewSortDirection::Descending => "降順",
-        };
-        Some(format!(
-            "表示の並べ替え: 列 {} {} (CSVは変わりません) / 選択中の元の行: 行 {}",
-            column + 1,
-            label,
-            selected_document_row + 1
-        ))
+        let mut parts = Vec::new();
+        if let Some((column, direction)) = self.view_sort {
+            let label = match direction {
+                ViewSortDirection::Ascending => "昇順",
+                ViewSortDirection::Descending => "降順",
+            };
+            parts.push(format!(
+                "表示の並べ替え: 列 {} {} (CSVは変わりません) / 選択中の元の行: 行 {}",
+                column + 1,
+                label,
+                selected_document_row + 1
+            ));
+        }
+        if !self.filters.is_empty() {
+            let columns: Vec<String> = self
+                .filters
+                .iter()
+                .map(|filter| (filter.column + 1).to_string())
+                .collect();
+            parts.push(format!(
+                "絞り込み: 列 {}（{} 行を表示中 / 全 {} 行、CSVは変わりません）",
+                columns.join("・"),
+                self.view_order.len(),
+                self.total_rows
+            ));
+        }
+        if parts.is_empty() {
+            None
+        } else {
+            Some(parts.join(" / "))
+        }
     }
 }
 
@@ -390,5 +599,90 @@ mod tests {
             assert_eq!(state.document_row(row), row);
         }
         assert_eq!(state.status_text(2), None);
+    }
+
+    /// ```text
+    /// 責務: [
+    /// sample2: 見出しと4データ行（列0: b,a,b,c）の文書を作る
+    /// ]
+    /// ```
+    fn sample2() -> CsvDocument {
+        let rows = [["h"], ["b"], ["a"], ["b"], ["c"]]
+            .iter()
+            .map(|row| row.iter().map(|cell| cell.to_string()).collect())
+            .collect();
+        CsvDocument::new_unassigned(rows)
+    }
+
+    /// ```text
+    /// 責務: [
+    /// 絞り込みで隠れた行が表示から消え、文書には残り、番号が連番になることを確認する
+    /// ]
+    /// ```
+    #[test]
+    fn filter_hides_rows_but_keeps_document() {
+        let document = sample2();
+        let mut state = ViewOrderState::default();
+        let all = distinct_values(&document, 0);
+        state.set_filter(0, vec!["b".into()], &all);
+        state.refresh(&document);
+        assert_eq!(state.display_row_count(document.row_count()), 3);
+        assert_eq!(state.document_row(1), 1);
+        assert_eq!(state.document_row(2), 3);
+        assert_eq!(document.row_count(), 5);
+        assert_eq!(document.cell(2, 0), Some("a"));
+        assert!(!document.is_dirty());
+        for display in 0..3 {
+            assert_eq!(state.row_number_label(display), display + 1);
+        }
+        // 矢印移動は隠れた行を飛ばす
+        assert_eq!(state.neighbor_row(1, 1), 3);
+        assert_eq!(state.neighbor_row(3, 1), 3);
+        let text = state.status_text(1).expect("status");
+        assert!(text.contains("絞り込み: 列 1（2 行を表示中 / 全 4 行、CSVは変わりません）"));
+    }
+
+    /// ```text
+    /// 責務: [
+    /// 並べ替えと絞り込みの併用で、表示中の行だけが並び、隠れた行は除かれたままなことを確認する
+    /// ]
+    /// ```
+    #[test]
+    fn sort_and_filter_combine() {
+        let document = sample2();
+        let mut state = ViewOrderState::default();
+        let all = distinct_values(&document, 0);
+        state.set_filter(0, vec!["b".into(), "c".into()], &all);
+        state.toggle(0);
+        state.toggle(0);
+        state.refresh(&document);
+        // 降順: c(4), b(1), b(3)。aの行2は隠れたまま
+        assert_eq!(state.document_row(1), 4);
+        assert_eq!(state.document_row(2), 1);
+        assert_eq!(state.document_row(3), 3);
+        assert_eq!(state.display_row_count(document.row_count()), 4);
+        state.clear_filter(0);
+        state.refresh(&document);
+        assert_eq!(state.display_row_count(document.row_count()), 5);
+    }
+
+    /// ```text
+    /// 責務: [
+    /// 全値を残す設定は絞り込みなしになり、全行が隠れても表が空として扱われることを確認する
+    /// ]
+    /// ```
+    #[test]
+    fn all_values_means_no_filter_and_empty_filter_hides_all() {
+        let document = sample2();
+        let mut state = ViewOrderState::default();
+        let all = distinct_values(&document, 0);
+        state.set_filter(0, all.clone(), &all);
+        state.refresh(&document);
+        assert!(state.filter_for(0).is_none());
+        assert_eq!(state.document_row(2), 2);
+        state.set_filter(0, Vec::new(), &all);
+        state.refresh(&document);
+        assert_eq!(state.display_row_count(document.row_count()), 1);
+        assert_eq!(state.neighbor_row(0, 1), 0);
     }
 }

@@ -157,23 +157,96 @@ impl ViewOrderState {
 
     /// ```text
     /// 責務: [
-    /// status_text: 表示並べ替えの状態を利用者向けに説明する
+    /// display_position: 文書行から表示位置へ逆引きする
     /// ]
-    /// 引数: []
+    /// 処理: [
+    /// 1: 0行目（見出し）は常に0
+    /// 2: 対応表からその文書行の位置を探し、データ行は位置+1を返す
+    /// 3: 対応表が無い、または見つからなければ文書行をそのまま返す
+    /// ]
+    /// 引数: [
+    /// document_row: 文書の行番号（0始まり、見出し行が0）
+    /// ]
     /// 戻り値: [
-    /// Option<String>: 並べ替え中なら説明文、そうでなければNone
+    /// usize: 表示上の行（0は見出し行）
     /// ]
     /// ```
-    pub fn status_text(&self) -> Option<String> {
+    pub fn display_position(&self, document_row: usize) -> usize {
+        if document_row == 0 {
+            return 0;
+        }
+        self.view_order
+            .iter()
+            .position(|&row| row == document_row)
+            .map_or(document_row, |index| index + 1)
+    }
+
+    /// ```text
+    /// 責務: [
+    /// neighbor_row: 文書行から表示順で隣の文書行を返す
+    /// ]
+    /// 処理: [
+    /// 1: 対応表が無ければ従来どおり文書行に差分を足す（下端はset_selection側で丸める）
+    /// 2: あれば表示位置に差分を足し、先頭行と最終行の範囲に収める
+    /// 3: 表示位置を文書行へ戻す
+    /// ]
+    /// 引数: [
+    /// document_row: 現在の文書行
+    /// delta: 表示順での移動量（上が負、下が正）
+    /// ]
+    /// 戻り値: [
+    /// usize: 移動先の文書行。端では同じ行にとどまる
+    /// ]
+    /// ```
+    pub fn neighbor_row(&self, document_row: usize, delta: isize) -> usize {
+        if self.view_order.is_empty() {
+            return document_row.saturating_add_signed(delta);
+        }
+        let last = self.view_order.len();
+        let display = self
+            .display_position(document_row)
+            .saturating_add_signed(delta)
+            .min(last);
+        self.document_row(display)
+    }
+
+    /// ```text
+    /// 責務: [
+    /// row_number_label: 行見出しに表示する番号を返す
+    /// ]
+    /// 引数: [
+    /// display_row: 表示上の行（0は見出し行）
+    /// ]
+    /// 戻り値: [
+    /// usize: 表示位置の番号（1始まり）。並べ替えなしでは文書の行番号と一致する
+    /// ]
+    /// ```
+    pub fn row_number_label(&self, display_row: usize) -> usize {
+        display_row + 1
+    }
+
+    /// ```text
+    /// 責務: [
+    /// status_text: 表示並べ替えの状態と選択中の元の行を利用者向けに説明する
+    /// ]
+    /// 引数: [
+    /// selected_document_row: 選択中セルの文書行（0始まり）
+    /// ]
+    /// 戻り値: [
+    /// Option<String>: 並べ替え中なら説明文、そうでなければNone。元の行は行見出しと同じ1始まり
+    /// ]
+    /// ```
+    pub fn status_text(&self, selected_document_row: usize) -> Option<String> {
         let (column, direction) = self.view_sort?;
         let label = match direction {
             ViewSortDirection::Ascending => "昇順",
             ViewSortDirection::Descending => "降順",
         };
         Some(format!(
-            "表示の並べ替え: 列 {} {} (CSVは変わりません)",
+            "表示の並べ替え: 列 {} {} (CSVは変わりません) / 選択中の元の行: 行 {}",
             column + 1,
-            label
+            label,
+            selected_document_row + 1
         ))
     }
 }
@@ -259,6 +332,63 @@ mod tests {
         assert_eq!(state.document_row(1), 3);
         assert_eq!(document.cell(state.document_row(1), 0), Some("a"));
         assert_eq!(state.document_row(3), 2);
-        assert!(state.status_text().expect("status").contains("昇順"));
+        assert!(state.status_text(3).expect("status").contains("昇順"));
+    }
+
+    /// ```text
+    /// 責務: [
+    /// 並べ替え中の上下移動が表示順の隣の行になり、端で止まることを確認する
+    /// ]
+    /// ```
+    #[test]
+    fn neighbor_follows_display_order() {
+        let document = sample();
+        let mut state = ViewOrderState::default();
+        state.toggle(0);
+        state.refresh(&document);
+        // 表示順は文書行 3, 1, 2
+        assert_eq!(state.neighbor_row(3, 1), 1);
+        assert_eq!(state.neighbor_row(1, 1), 2);
+        assert_eq!(state.neighbor_row(2, 1), 2);
+        assert_eq!(state.neighbor_row(2, -1), 1);
+        // 先頭のデータ行の上は見出し行、見出し行の上は見出し行にとどまる
+        assert_eq!(state.neighbor_row(3, -1), 0);
+        assert_eq!(state.neighbor_row(0, -1), 0);
+        assert_eq!(state.display_position(2), 3);
+    }
+
+    /// ```text
+    /// 責務: [
+    /// 行番号が表示位置になり、状態表示が元の行番号を返すことを確認する
+    /// ]
+    /// ```
+    #[test]
+    fn numbers_are_display_positions_and_status_has_original_row() {
+        let document = sample();
+        let mut state = ViewOrderState::default();
+        state.toggle(0);
+        state.refresh(&document);
+        assert_eq!(state.row_number_label(1), 2);
+        assert_eq!(state.row_number_label(3), 4);
+        let text = state.status_text(3).expect("status");
+        assert!(text.ends_with("選択中の元の行: 行 4"));
+    }
+
+    /// ```text
+    /// 責務: [
+    /// 並べ替えなしでは従来と同じ移動と番号になることを確認する
+    /// ]
+    /// ```
+    #[test]
+    fn unsorted_view_keeps_document_behavior() {
+        let state = ViewOrderState::default();
+        assert_eq!(state.neighbor_row(2, 1), 3);
+        assert_eq!(state.neighbor_row(2, -1), 1);
+        assert_eq!(state.neighbor_row(0, -1), 0);
+        for row in 0..4 {
+            assert_eq!(state.row_number_label(row), row + 1);
+            assert_eq!(state.document_row(row), row);
+        }
+        assert_eq!(state.status_text(2), None);
     }
 }

@@ -14,7 +14,9 @@ use crate::data::{
 use super::{
     CellRange, CellRef, ColumnError, ColumnType, ReferenceError, ValidationReport, ValidationRule,
     ValidationTarget, ValidationViolation,
-    history::{CellChange, ColumnChange, EditCommand, EditHistory, EditOperation, RowEdit},
+    history::{
+        CellChange, ColumnChange, EditCommand, EditHistory, EditOperation, HistoryEntry, RowEdit,
+    },
     metadata::{ColumnMetadata, sidecar_path},
 };
 
@@ -1563,6 +1565,56 @@ impl CsvDocument {
 
         self.history.commit_redo(command);
         Ok(true)
+    }
+
+    /// ```text
+    /// 責務: [
+    /// undo_history: 取り消せる編集操作を新しい順の一覧で返す
+    /// ]
+    /// 処理: [
+    /// 1: undo履歴を要約する。履歴は変更しない
+    /// ]
+    /// 引数: [
+    /// ]
+    /// 戻り値: [
+    /// Vec<HistoryEntry>: 新しい順の一覧。positionは、その操作の直後の状態へ戻るのに必要なundo回数
+    /// ]
+    /// ```
+    pub fn undo_history(&self) -> Vec<HistoryEntry> {
+        self.history.entries()
+    }
+
+    /// ```text
+    /// 責務: [
+    /// restore_history_position: 既存のundoを繰り返して履歴の時点へ戻す
+    /// ]
+    /// 処理: [
+    /// 1: undoをposition回、またはundoできなくなるまで繰り返す
+    /// 2: 各段は既存のundoなので、redoで1段ずつ進め直せる
+    /// ]
+    /// 引数: [
+    /// position: 戻すundo回数（undo_historyのposition）
+    /// ]
+    /// 戻り値: [
+    /// usize: 実際に行ったundo回数
+    /// ]
+    /// エラー: [
+    /// DocumentError: transaction中、または履歴が現在tableと一致しない場合。途中で失敗しても行った分は戻ったまま
+    /// ]
+    /// 補足: [
+    /// 履歴は削除しない。復元後に新しい編集をするとredo分は既存の規則で破棄される
+    /// ]
+    /// ```
+    pub fn restore_history_position(&mut self, position: usize) -> Result<usize, DocumentError> {
+        self.ensure_no_transaction("restore_history_position")?;
+        let mut steps = 0;
+        while steps < position {
+            if !self.undo()? {
+                break;
+            }
+            steps += 1;
+        }
+        Ok(steps)
     }
 
     /// ```text

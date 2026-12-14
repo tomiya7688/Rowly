@@ -4,6 +4,23 @@ use super::{CellRef, ValidationRule, ValidationTarget};
 
 const MAX_UNDO_COMMANDS: usize = 256;
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+// ```text
+// 責務: [
+// HistoryEntry: 操作履歴一覧の1行分（読み取り専用の要約）を表す
+// ]
+// フィールド: [
+// position: この操作の直後の状態へ戻るのに必要なundo回数。0が現在の状態
+// label: 操作の日本語名
+// changed_count: 操作が触れたcell・行・列の数
+// ]
+// ```
+pub struct HistoryEntry {
+    pub position: usize,
+    pub label: &'static str,
+    pub changed_count: usize,
+}
+
 #[derive(Debug, Clone)]
 // ```text
 // 責務: [
@@ -139,6 +156,63 @@ impl EditOperation {
             Self::Contents { before, after } => before != after,
             Self::ValidationRules { .. } => false,
             Self::Batch(operations) => operations.iter().any(Self::affects_csv),
+        }
+    }
+
+    // ```text
+    // 責務: [
+    // describe: 操作を履歴一覧用の日本語名と変更件数へ要約する
+    // ]
+    // 処理: [
+    // 1: variantごとに名前を決める。行・列は挿入のみ・削除のみ・両方で名前を変える
+    // 2: Batchは各操作の件数を合算し、名前は「まとめた操作」とする
+    // ]
+    // 引数: [
+    // self: 要約対象操作
+    // ]
+    // 戻り値: [
+    // (&'static str, usize): 日本語名と、触れたcell・行・列の数
+    // ]
+    // ```
+    fn describe(&self) -> (&'static str, usize) {
+        match self {
+            Self::Cells(changes) => ("セルの編集", changes.len()),
+            Self::Rows(edit) => match (edit.removed.is_empty(), edit.inserted.is_empty()) {
+                (true, _) => ("行の挿入", edit.inserted.len()),
+                (false, true) => ("行の削除", edit.removed.len()),
+                (false, false) => ("行の置換", edit.inserted.len().max(edit.removed.len())),
+            },
+            Self::Columns(changes) => {
+                // 列の挿入・削除は行ごとに1件ずつ記録されるため、先頭行の幅を列数とする
+                let inserted = changes.iter().any(|change| !change.inserted.is_empty());
+                let removed = changes.iter().any(|change| !change.removed.is_empty());
+                let label = match (removed, inserted) {
+                    (false, _) => "列の挿入",
+                    (true, false) => "列の削除",
+                    (true, true) => "列の置換",
+                };
+                let width = changes
+                    .first()
+                    .map_or(0, |change| change.inserted.len().max(change.removed.len()));
+                (label, width)
+            }
+            Self::Contents { before, after } => ("内容の置換", before.len().max(after.len())),
+            Self::ValidationRules { before, after } => {
+                // 追加・削除・変更された対象の数を数える
+                let changed = before
+                    .keys()
+                    .chain(after.keys().filter(|key| !before.contains_key(*key)))
+                    .filter(|key| before.get(*key) != after.get(*key))
+                    .count();
+                ("入力規則の変更", changed)
+            }
+            Self::Batch(operations) => (
+                "まとめた操作",
+                operations
+                    .iter()
+                    .map(|operation| operation.describe().1)
+                    .sum(),
+            ),
         }
     }
 }
@@ -530,6 +604,37 @@ impl EditHistory {
 
     // ```text
     // 責務: [
+    // entries: undo履歴を新しい順の一覧へ要約する
+    // ]
+    // 処理: [
+    // 1: undo stackを末尾から辿り、末尾をposition 0として順に増やす
+    // 2: 各commandを日本語名と変更件数へ要約する
+    // ]
+    // 引数: [
+    // self: 履歴状態
+    // ]
+    // 戻り値: [
+    // Vec<HistoryEntry>: 新しい順の一覧。履歴は変更しない
+    // ]
+    // ```
+    pub(super) fn entries(&self) -> Vec<HistoryEntry> {
+        self.undo
+            .iter()
+            .rev()
+            .enumerate()
+            .map(|(position, command)| {
+                let (label, changed_count) = command.operation.describe();
+                HistoryEntry {
+                    position,
+                    label,
+                    changed_count,
+                }
+            })
+            .collect()
+    }
+
+    // ```text
+    // 責務: [
     // mark_saved: 現在のCSV状態IDを保存済み状態として記録する
     // ]
     // 処理: [
@@ -572,3 +677,6 @@ mod memory_bound_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod restore_tests;

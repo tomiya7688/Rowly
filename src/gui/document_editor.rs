@@ -130,7 +130,7 @@ impl RowlyApp {
 
     // {
     //   責務: [move_selection_after_tab: Tab確定後の次cellへselectionを進める。]
-    //   処理: [同じrowの次columnを優先し、末columnなら次rowの先頭columnへ移動する。]
+    //   処理: [同じrowの次columnを優先し、末columnなら表示順で次のrowの先頭columnへ移動する。]
     //   引数: [self: documentと現在selectionを保持する画面状態。]
     //   戻り値: [(): selection更新対象がある場合に次cellへ移動する。]
     // }
@@ -146,8 +146,9 @@ impl RowlyApp {
 
         let next = if self.selection.column() + 1 < column_count {
             CellRef::new(self.selection.row(), self.selection.column() + 1)
-        } else if self.selection.row() + 1 < row_count {
-            CellRef::new(self.selection.row() + 1, 0)
+        } else if self.view.display_position(self.selection.row()) + 1 < row_count {
+            // 次の行は表示順で数える
+            CellRef::new(self.view.neighbor_row(self.selection.row(), 1), 0)
         } else {
             self.selection
         };

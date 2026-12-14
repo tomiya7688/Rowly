@@ -33,7 +33,7 @@ impl RowlyApp {
         if row_count == 0 || column_count == 0 {
             ui.label("CSVにセルがありません。行や列を挿入して編集を開始できます。");
         }
-        if let Some(text) = self.view.status_text() {
+        if let Some(text) = self.view.status_text(self.selection.row()) {
             ui.label(text);
         }
 
@@ -90,8 +90,10 @@ impl RowlyApp {
                             ui.horizontal(|ui| {
                                 let row_header = ui.add_sized(
                                     [GUTTER_WIDTH, ROW_HEIGHT],
-                                    egui::Button::new((row + 1).to_string())
-                                        .selected(self.selection.row() == row),
+                                    egui::Button::new(
+                                        self.view.row_number_label(display_row).to_string(),
+                                    )
+                                    .selected(self.selection.row() == row),
                                 );
                                 if row_header.clicked() {
                                     let column = self.selection.column();
@@ -377,8 +379,9 @@ impl RowlyApp {
         } else if cancel {
             self.editing = false;
         } else if let Some((dx, dy)) = direction {
+            // 上下は表示順の隣の行へ動かす（並べ替えなしでは文書順と同じ）
             let next = CellRef::new(
-                self.selection.row().saturating_add_signed(dy),
+                self.view.neighbor_row(self.selection.row(), dy),
                 self.selection.column().saturating_add_signed(dx),
             );
             self.set_selection(next, extend);

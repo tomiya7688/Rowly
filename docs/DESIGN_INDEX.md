@@ -29,6 +29,7 @@
 
 | 領域 | 設計書 | 対象Issue |
 | --- | --- | --- |
+| GUIの言語対応（日本語・英語の切り替え） | [`LOCALIZATION.md`](LOCALIZATION.md) | 利用者ループ（言語対応の要望） |
 | Rowly DSL（構文・Binding・標準関数） | [`DSL_REFERENCE.md`](DSL_REFERENCE.md)、[`DSL_BINDINGS.md`](DSL_BINDINGS.md)、[`DSL_STANDARD_LIBRARY.md`](DSL_STANDARD_LIBRARY.md) | #55 #140 |
 | DSL / Project / File I/Oのセキュリティ | [`DSL_IO_SECURITY.md`](DSL_IO_SECURITY.md) | #5 #130 #133 #134 #135 #136 #137 |
 | Luau | [`LUAU.md`](LUAU.md)、[`LUAU_SANDBOX.md`](LUAU_SANDBOX.md) | #5 |

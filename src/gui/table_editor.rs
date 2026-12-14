@@ -16,6 +16,8 @@ impl RowlyApp {
     // }
     pub(super) fn show_editor_grid(&mut self, ui: &mut egui::Ui) {
         let document = self.document.as_ref().expect("document checked above");
+        // 表示だけの並べ替え対応表を文書の現状に合わせる（文書は変更しない）
+        self.view.refresh(document);
         let row_count = document.row_count();
         let column_count = document.column_count();
         let total_width = GUTTER_WIDTH + column_count as f32 * CELL_WIDTH;
@@ -30,6 +32,9 @@ impl RowlyApp {
 
         if row_count == 0 || column_count == 0 {
             ui.label("CSVにセルがありません。行や列を挿入して編集を開始できます。");
+        }
+        if let Some(text) = self.view.status_text() {
+            ui.label(text);
         }
 
         egui::ScrollArea::horizontal()
@@ -58,6 +63,9 @@ impl RowlyApp {
                             )
                             .clicked()
                         {
+                            // 列見出しのクリックで表示だけの並べ替えを切り替える
+                            self.view.toggle(column);
+                            self.view.refresh(document);
                             let row = self.selection.row();
                             update_selection(
                                 &mut self.selection,
@@ -76,7 +84,9 @@ impl RowlyApp {
                     .id_salt("table_grid_vertical")
                     .auto_shrink([false, false])
                     .show_rows(ui, ROW_HEIGHT, row_count, |ui, visible_rows| {
-                        for row in visible_rows {
+                        for display_row in visible_rows {
+                            // 表示行を文書の行番号へ戻す。以降の選択・編集・書込みは文書の行番号を使う
+                            let row = self.view.document_row(display_row);
                             ui.horizontal(|ui| {
                                 let row_header = ui.add_sized(
                                     [GUTTER_WIDTH, ROW_HEIGHT],

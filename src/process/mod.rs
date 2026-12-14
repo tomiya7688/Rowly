@@ -34,6 +34,7 @@ pub mod remove_duplicates;
 pub mod sort_rows;
 pub mod text_transform;
 mod validation;
+pub mod view_filter;
 pub mod view_style;
 #[cfg(feature = "gui")]
 mod watcher;

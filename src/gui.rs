@@ -21,6 +21,8 @@ mod document_editor;
 mod external_changes;
 #[path = "gui_help.rs"]
 mod help;
+#[path = "gui/history_panel.rs"]
+mod history_panel;
 #[path = "gui/table_editor.rs"]
 mod table_editor;
 #[path = "gui/view_order.rs"]
@@ -107,7 +109,7 @@ enum WorkspaceMode {
 
 // {
 //   責務: [RowlyApp: CSV documentとGUI各画面の状態を保持し、ユーザー操作をprocess APIへ仲介する。]
-//   フィールド: [mode/help_return_mode: 現在画面とhelpからの復帰先。 path_input/reference_input: pathとcell address入力。 code_buffer/code_buffer_dirty: CSV text編集値と未適用状態。 document/file_watcher: 開いたCSVと外部変更監視。 status/zoom: 表示messageと拡大率。 selection/selection_anchor: 選択cellと範囲起点。 editing/edit_value: inline edit状態と入力text。 validation_candidates_open/validation_candidate_index: 入力候補popup状態。 help: help viewer。 view: 表示だけの並べ替え状態と表示行から文書行への対応表。]
+//   フィールド: [mode/help_return_mode: 現在画面とhelpからの復帰先。 path_input/reference_input: pathとcell address入力。 code_buffer/code_buffer_dirty: CSV text編集値と未適用状態。 document/file_watcher: 開いたCSVと外部変更監視。 status/zoom: 表示messageと拡大率。 selection/selection_anchor: 選択cellと範囲起点。 editing/edit_value: inline edit状態と入力text。 validation_candidates_open/validation_candidate_index: 入力候補popup状態。 help: help viewer。 view: 表示だけの並べ替え状態と表示行から文書行への対応表。 history_panel_open: 操作履歴パネルの開閉。]
 // }
 pub struct RowlyApp {
     mode: WorkspaceMode,
@@ -135,6 +137,7 @@ pub struct RowlyApp {
     validation_candidate_index: usize,
     help: help::HelpViewer,
     view: view_order::ViewOrderState,
+    history_panel_open: bool,
 }
 
 impl Default for RowlyApp {
@@ -171,6 +174,7 @@ impl Default for RowlyApp {
             validation_candidate_index: 0,
             help: help::HelpViewer::default(),
             view: view_order::ViewOrderState::default(),
+            history_panel_open: false,
         }
     }
 }
@@ -364,6 +368,7 @@ impl eframe::App for RowlyApp {
         self.show_toolbar(ctx);
         self.show_external_conflicts(ctx);
         self.show_status(ctx);
+        self.show_history_panel(ctx);
         self.show_workspace(ctx);
     }
 }

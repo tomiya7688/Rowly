@@ -54,6 +54,7 @@ pub use document::{
     ExternalStructureConflict,
 };
 pub use fill::{DecimalSeries, FillDirection, FillPlan, IntegerSeries, SeriesGenerator};
+pub use history::HistoryEntry;
 pub use paste_special::{ClipboardGrid, PasteMode, RaggedPolicy};
 pub use profile::{
     ColumnProfile, FrequentValue, NumericRange, ProfileAccumulator, ProfileOptions, ProfileScope,

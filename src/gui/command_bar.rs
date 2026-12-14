@@ -48,6 +48,14 @@ impl RowlyApp {
                         self.redo();
                         ui.close_menu();
                     }
+                    // 操作履歴パネルの開閉（Registryのedit.historyと同じ操作）
+                    if ui
+                        .add_enabled(self.document.is_some(), egui::Button::new("履歴"))
+                        .clicked()
+                    {
+                        self.history_panel_open = !self.history_panel_open;
+                        ui.close_menu();
+                    }
                 });
                 ui.menu_button("Formulas", |ui| {
                     let has_document = self.document.is_some();

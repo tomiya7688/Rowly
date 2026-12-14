@@ -4,7 +4,7 @@ use super::{CommandDefinition, CommandFocus, CommandMode, CommandScope};
 
 // {
 //   責務: [CoreCommand: Registryの最初のadapter接続対象となる既存GUI操作を識別する。],
-//   フィールド: [Open: path欄のCSVを開く, Save: CSVを保存, Undo/Redo: CSV編集履歴の移動。]
+//   フィールド: [Open: path欄のCSVを開く, Save: CSVを保存, Undo/Redo: CSV編集履歴の移動, History: 操作履歴パネルの開閉。]
 // }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CoreCommand {
@@ -12,6 +12,7 @@ pub enum CoreCommand {
     Save,
     Undo,
     Redo,
+    History,
 }
 
 impl CoreCommand {
@@ -27,15 +28,16 @@ impl CoreCommand {
             Self::Save => "file.save",
             Self::Undo => "edit.undo",
             Self::Redo => "edit.redo",
+            Self::History => "edit.history",
         }
     }
 }
 
 // {
-//   責務: [core_command_definitions: Open/Save/Undo/Redoの共通metadataを作る。],
+//   責務: [core_command_definitions: Open/Save/Undo/Redo/Historyの共通metadataを作る。],
 //   処理: [scope・動的enabled条件・shortcut・Alt階層を各操作へ設定する。],
 //   引数: [],
-//   戻り値: [Vec<CommandDefinition<CoreCommand>>: Registryへ登録する4定義。],
+//   戻り値: [Vec<CommandDefinition<CoreCommand>>: Registryへ登録する5定義。],
 //   補足: [実GUIへ接続する前の契約。text widgetのUndo/RedoはCSV履歴へ渡さない。]
 // }
 pub fn core_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
@@ -100,6 +102,17 @@ pub fn core_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
             ],
             keytips_path: &["E", "R"],
             action: CoreCommand::Redo,
+        },
+        CommandDefinition {
+            id: CoreCommand::History.id(),
+            name: "操作履歴を開く",
+            description: "操作履歴の一覧を開き、選んだ時点まで既存のUndoで戻します。",
+            category: "編集",
+            scope: history_scope,
+            enabled: |context| context.has_document,
+            shortcuts: vec![],
+            keytips_path: &["E", "H"],
+            action: CoreCommand::History,
         },
     ]
 }

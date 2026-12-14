@@ -53,6 +53,7 @@
 | Group By・Pivot | [`AGGREGATION_PIVOT.md`](AGGREGATION_PIVOT.md) | #296〜#300 |
 | Chart | [`CHARTS.md`](CHARTS.md) | #301〜#305 |
 | 印刷・PDF | [`PRINT_OUTPUT.md`](PRINT_OUTPUT.md) | #306〜#310 |
+| GUIの列見出しからの絞り込み・並べ替えと操作履歴の復元 | [`GUI_SORT_FILTER_HISTORY.md`](GUI_SORT_FILTER_HISTORY.md) | 利用者ループ1周目 |
 | 明示データ変換 | [`DATA_TRANSFORMATIONS.md`](DATA_TRANSFORMATIONS.md) | #311〜#316 |
 | workspace tab・ナビゲーション | [`WORKSPACE_NAVIGATION.md`](WORKSPACE_NAVIGATION.md) | #317〜#320 |
 | Edit入力バー | [`EDIT_INPUT_BAR.md`](EDIT_INPUT_BAR.md) | #321〜#324 |

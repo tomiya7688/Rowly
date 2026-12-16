@@ -638,25 +638,25 @@ impl EditHistory {
     // redo_entries: redo履歴を新しい順の一覧へ要約する
     // ]
     // 処理: [
-    // 1: redo stackを先頭（最も遠い操作）から辿る
+    // 1: redo stackを末尾（最も近い操作）から辿り、末尾をposition 1として順に増やす
     // 2: 各commandを日本語名と変更件数へ要約し、positionに必要なredo回数を入れる
     // ]
     // 引数: [
     // self: 履歴状態
     // ]
     // 戻り値: [
-    // Vec<HistoryEntry>: 新しい順の一覧。positionは、その操作の直後の状態へ進むのに必要なredo回数
+    // Vec<HistoryEntry>: 現在位置に近い順の一覧。positionは、その操作の直後の状態へ進むのに必要なredo回数
     // ]
     // ```
     pub(super) fn redo_entries(&self) -> Vec<HistoryEntry> {
-        let total = self.redo.len();
         self.redo
             .iter()
+            .rev()
             .enumerate()
             .map(|(index, command)| {
                 let (label, changed_count) = command.operation.describe();
                 HistoryEntry {
-                    position: total - index,
+                    position: index + 1,
                     label,
                     changed_count,
                 }

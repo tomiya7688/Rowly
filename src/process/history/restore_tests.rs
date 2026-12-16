@@ -103,8 +103,8 @@ fn redo_side_is_listed_and_advance_returns() -> TestResult {
     document.restore_history_position(2)?;
     let entries = document.redo_history();
     assert_eq!(entries.len(), 2);
-    assert_eq!(entries[0].position, 2);
-    assert_eq!(entries[1].position, 1);
+    assert_eq!(entries[0].position, 1);
+    assert_eq!(entries[1].position, 2);
     assert_eq!(entries[0].label, "セルの編集");
 
     assert_eq!(document.advance_history_position(1)?, 1);
@@ -114,6 +114,44 @@ fn redo_side_is_listed_and_advance_returns() -> TestResult {
     assert_eq!(document.advance_history_position(9)?, 1);
     assert_eq!(document.cell_a1("A2")?, Some("x3"));
     assert!(document.redo_history().is_empty());
+    Ok(())
+}
+
+#[test]
+// {
+// 責務: [
+// redo_side_lists_nearest_step_first: 全部戻した後のredo一覧が現在位置に近い手順から並ぶことを確認する
+// ]
+// 引数: [
+// ]
+// 戻り値: [
+// TestResult: 成功時はOk
+// ]
+// }
+fn redo_side_lists_nearest_step_first() -> TestResult {
+    let (_directory, mut document) = document_with_three_edits()?;
+
+    assert_eq!(document.restore_history_position(3)?, 3);
+    assert_eq!(document.cell_a1("A2")?, Some("1"));
+
+    let entries = document.redo_history();
+    assert_eq!(entries.len(), 3);
+    assert_eq!(entries[0].position, 1);
+    assert_eq!(entries[1].position, 2);
+    assert_eq!(entries[2].position, 3);
+    assert!(entries.iter().all(|entry| entry.label == "セルの編集"));
+
+    // 先頭の「次の1段」へ進むと、最も近い編集（x1）が復元される
+    assert_eq!(document.advance_history_position(1)?, 1);
+    assert_eq!(document.cell_a1("A2")?, Some("x1"));
+    let entries = document.redo_history();
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0].position, 1);
+    assert_eq!(entries[1].position, 2);
+
+    // 次の段（x2）も先頭に並び、進めるとx2が復元される
+    assert_eq!(document.advance_history_position(1)?, 1);
+    assert_eq!(document.cell_a1("A2")?, Some("x2"));
     Ok(())
 }
 

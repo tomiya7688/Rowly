@@ -32,6 +32,7 @@ impl RowlyApp {
         view: &mut super::view_order::ViewOrderState,
         ctx: &egui::Context,
         document: &crate::process::CsvDocument,
+        language: super::Language,
     ) {
         let Some(popup) = view.popup_mut().as_mut() else {
             return;
@@ -40,37 +41,44 @@ impl RowlyApp {
         let mut apply = false;
         let mut clear = false;
         let mut close = false;
-        egui::Window::new(format!("列 {} の絞り込み", column + 1))
-            .id(egui::Id::new("view_filter_popup"))
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
-                let mut all_checked = popup.items.iter().all(|(_, checked)| *checked);
-                if ui.checkbox(&mut all_checked, "すべて選択").changed() {
-                    for item in &mut popup.items {
-                        item.1 = all_checked;
-                    }
+        egui::Window::new(super::tr_args(
+            language,
+            "filter.title",
+            &[("column", &(column + 1).to_string())],
+        ))
+        .id(egui::Id::new("view_filter_popup"))
+        .collapsible(false)
+        .resizable(false)
+        .show(ctx, |ui| {
+            let mut all_checked = popup.items.iter().all(|(_, checked)| *checked);
+            if ui
+                .checkbox(&mut all_checked, super::tr(language, "filter.select_all"))
+                .changed()
+            {
+                for item in &mut popup.items {
+                    item.1 = all_checked;
                 }
-                ui.separator();
-                egui::ScrollArea::vertical()
-                    .max_height(240.0)
-                    .show(ui, |ui| {
-                        for (value, checked) in &mut popup.items {
-                            let text = if value.is_empty() {
-                                "(空白)"
-                            } else {
-                                value.as_str()
-                            };
-                            ui.checkbox(checked, text);
-                        }
-                    });
-                ui.separator();
-                ui.horizontal(|ui| {
-                    apply = ui.button("OK").clicked();
-                    clear = ui.button("解除").clicked();
-                    close = ui.button("閉じる").clicked();
+            }
+            ui.separator();
+            egui::ScrollArea::vertical()
+                .max_height(240.0)
+                .show(ui, |ui| {
+                    for (value, checked) in &mut popup.items {
+                        let text = if value.is_empty() {
+                            super::tr(language, "filter.blank")
+                        } else {
+                            value.clone()
+                        };
+                        ui.checkbox(checked, text);
+                    }
                 });
+            ui.separator();
+            ui.horizontal(|ui| {
+                apply = ui.button(super::tr(language, "filter.ok")).clicked();
+                clear = ui.button(super::tr(language, "filter.clear")).clicked();
+                close = ui.button(super::tr(language, "filter.close")).clicked();
             });
+        });
         if apply {
             view.apply_popup();
         } else if clear {
@@ -110,11 +118,11 @@ impl RowlyApp {
         if row_count == 0 || column_count == 0 {
             ui.label("CSVにセルがありません。行や列を挿入して編集を開始できます。");
         }
-        if let Some(text) = self.view.status_text(self.selection.row()) {
+        if let Some(text) = self.view.status_text(self.selection.row(), self.language) {
             ui.label(text);
         }
 
-        Self::show_filter_popup(&mut self.view, ui.ctx(), document);
+        Self::show_filter_popup(&mut self.view, ui.ctx(), document, self.language);
 
         egui::ScrollArea::horizontal()
             .id_salt("table_grid_horizontal")
@@ -484,7 +492,10 @@ impl RowlyApp {
             if let Some(value) = value {
                 self.begin_edit(&value);
             } else {
-                self.status = format!("{} is outside this CSV row", self.selection);
+                self.status = self.t_args(
+                    "status.outside_row",
+                    &[("cell", &self.selection.to_string())],
+                );
             }
         }
     }

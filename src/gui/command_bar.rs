@@ -2,7 +2,10 @@ use eframe::egui;
 
 use crate::project::SourceKind;
 
-use super::{CalculationCommand, CsvDocument, HelpDocument, HelpTarget, RowlyApp, WorkspaceMode};
+use super::{
+    ALL_LANGUAGES, CalculationCommand, CsvDocument, HelpDocument, HelpTarget, Language, RowlyApp,
+    WorkspaceMode,
+};
 
 impl RowlyApp {
     // {
@@ -19,30 +22,31 @@ impl RowlyApp {
         let mut calculation_remove_requested = false;
         let mut calculation_show_requested = false;
         let mut help_target = None;
+        let mut language_requested: Option<Language> = None;
         egui::TopBottomPanel::top("menu_bar").show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.menu_button("File", |ui| {
-                    if ui.button("Open CSV…").clicked() {
+                ui.menu_button(self.t("menu.file"), |ui| {
+                    if ui.button(self.t("menu.file.open")).clicked() {
                         open_requested = true;
                         ui.close_menu();
                     }
-                    if ui.button("Save").clicked() {
+                    if ui.button(self.t("menu.file.save")).clicked() {
                         save_requested = true;
                         ui.close_menu();
                     }
                 });
-                ui.menu_button("Edit", |ui| {
+                ui.menu_button(self.t("menu.edit"), |ui| {
                     let can_undo = self.document.as_ref().is_some_and(CsvDocument::can_undo);
                     let can_redo = self.document.as_ref().is_some_and(CsvDocument::can_redo);
                     if ui
-                        .add_enabled(can_undo, egui::Button::new("Undo"))
+                        .add_enabled(can_undo, egui::Button::new(self.t("menu.edit.undo")))
                         .clicked()
                     {
                         self.undo();
                         ui.close_menu();
                     }
                     if ui
-                        .add_enabled(can_redo, egui::Button::new("Redo"))
+                        .add_enabled(can_redo, egui::Button::new(self.t("menu.edit.redo")))
                         .clicked()
                     {
                         self.redo();
@@ -50,53 +54,80 @@ impl RowlyApp {
                     }
                     // 操作履歴パネルの開閉（Registryのedit.historyと同じ操作）
                     if ui
-                        .add_enabled(self.document.is_some(), egui::Button::new("履歴"))
+                        .add_enabled(
+                            self.document.is_some(),
+                            egui::Button::new(self.t("menu.edit.history")),
+                        )
                         .clicked()
                     {
                         self.history_panel_open = !self.history_panel_open;
                         ui.close_menu();
                     }
                 });
-                ui.menu_button("Formulas", |ui| {
+                ui.menu_button(self.t("menu.formulas"), |ui| {
                     let has_document = self.document.is_some();
                     if ui
-                        .add_enabled(has_document, egui::Button::new("Show Calculation Editor"))
+                        .add_enabled(
+                            has_document,
+                            egui::Button::new(self.t("menu.formulas.show_editor")),
+                        )
                         .clicked()
                     {
                         calculation_show_requested = true;
                         ui.close_menu();
                     }
                     if ui
-                        .add_enabled(has_document, egui::Button::new("Apply to selected cell"))
+                        .add_enabled(
+                            has_document,
+                            egui::Button::new(self.t("menu.formulas.apply")),
+                        )
                         .clicked()
                     {
                         calculation_apply_requested = true;
                         ui.close_menu();
                     }
                     if ui
-                        .add_enabled(has_document, egui::Button::new("Recalculate"))
+                        .add_enabled(
+                            has_document,
+                            egui::Button::new(self.t("menu.formulas.recalculate")),
+                        )
                         .clicked()
                     {
                         calculation_recalculate_requested = true;
                         ui.close_menu();
                     }
                     if ui
-                        .add_enabled(has_document, egui::Button::new("Remove binding"))
+                        .add_enabled(
+                            has_document,
+                            egui::Button::new(self.t("menu.formulas.remove_binding")),
+                        )
                         .clicked()
                     {
                         calculation_remove_requested = true;
                         ui.close_menu();
                     }
                 });
-                ui.menu_button("View", |ui| {
-                    ui.label("Choose a workspace mode from the toolbar.");
+                ui.menu_button(self.t("menu.view"), |ui| {
+                    ui.label(self.t("menu.view.hint"));
+                    // 言語の選択（各言語の母語表記で並べる）
+                    ui.menu_button(self.t("menu.view.language"), |ui| {
+                        for language in ALL_LANGUAGES {
+                            if ui
+                                .selectable_label(self.language == language, language.native_name())
+                                .clicked()
+                            {
+                                language_requested = Some(language);
+                                ui.close_menu();
+                            }
+                        }
+                    });
                 });
-                ui.menu_button("Help", |ui| {
-                    if ui.button("DSL 文法リファレンス").clicked() {
+                ui.menu_button(self.t("menu.help"), |ui| {
+                    if ui.button(self.t("menu.help.dsl_reference")).clicked() {
                         help_target = Some(HelpTarget::new(HelpDocument::Reference, "source"));
                         ui.close_menu();
                     }
-                    if ui.button("DSL チュートリアル").clicked() {
+                    if ui.button(self.t("menu.help.dsl_tutorial")).clicked() {
                         help_target = Some(HelpTarget::new(
                             HelpDocument::Tutorial,
                             "tutorial-getting-started",
@@ -108,6 +139,9 @@ impl RowlyApp {
                 ui.label("Rowly");
             });
         });
+        if let Some(language) = language_requested {
+            self.set_language(language);
+        }
         if open_requested {
             self.open_csv(ctx);
         }
@@ -154,17 +188,26 @@ impl RowlyApp {
         let mut project_source_changed = false;
         let previous_project_source = self.project_source_id.clone();
         let previous_mode = self.mode;
+        // 借用の衝突を避けるため、編集中の入力欄に使う文字を先に作る
+        let path_hint = self.t("toolbar.path_hint");
+        let table_editor_label = self.t("toolbar.table_editor");
+        let text_editor_label = self.t("toolbar.text_editor");
+        let viewer_label = self.t("toolbar.viewer");
         egui::TopBottomPanel::top("toolbar").show(ctx, |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.label("CSV / Project");
+                ui.label(self.t("toolbar.path_label"));
                 ui.add(
                     egui::TextEdit::singleline(&mut self.path_input)
-                        .hint_text("CSV, .rwprj, or .rowlyx path")
+                        .hint_text(path_hint.as_str())
                         .desired_width(360.0),
                 );
                 if let Some(session) = self.project_session.as_ref() {
                     egui::ComboBox::from_id_salt("project_source")
-                        .selected_text(self.project_source_id.as_deref().unwrap_or("Source"))
+                        .selected_text(
+                            self.project_source_id
+                                .clone()
+                                .unwrap_or_else(|| self.t("toolbar.source")),
+                        )
                         .show_ui(ui, |ui| {
                             for source in session
                                 .project()
@@ -182,14 +225,14 @@ impl RowlyApp {
                             }
                         });
                 }
-                if ui.button("Open").clicked() {
+                if ui.button(self.t("toolbar.open")).clicked() {
                     open_requested = true;
                 }
                 if ui
                     .add_enabled(
                         self.document.is_some()
                             && !(self.mode == WorkspaceMode::TextEditor && self.code_buffer_dirty),
-                        egui::Button::new("Save"),
+                        egui::Button::new(self.t("toolbar.save")),
                     )
                     .clicked()
                 {
@@ -197,7 +240,10 @@ impl RowlyApp {
                 }
                 if self.mode == WorkspaceMode::TextEditor
                     && ui
-                        .add_enabled(self.document.is_some(), egui::Button::new("Apply Code"))
+                        .add_enabled(
+                            self.document.is_some(),
+                            egui::Button::new(self.t("toolbar.apply_code")),
+                        )
                         .clicked()
                 {
                     apply_code_requested = true;
@@ -205,46 +251,50 @@ impl RowlyApp {
                 let can_undo = self.document.as_ref().is_some_and(CsvDocument::can_undo);
                 let can_redo = self.document.as_ref().is_some_and(CsvDocument::can_redo);
                 if ui
-                    .add_enabled(can_undo, egui::Button::new("Undo"))
+                    .add_enabled(can_undo, egui::Button::new(self.t("toolbar.undo")))
                     .clicked()
                 {
                     undo_requested = true;
                 }
                 if ui
-                    .add_enabled(can_redo, egui::Button::new("Redo"))
+                    .add_enabled(can_redo, egui::Button::new(self.t("toolbar.redo")))
                     .clicked()
                 {
                     redo_requested = true;
                 }
                 ui.separator();
-                ui.label("Cell");
+                ui.label(self.t("toolbar.cell"));
                 let address = ui
                     .add(egui::TextEdit::singleline(&mut self.reference_input).desired_width(58.0));
                 if address.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
                     navigate_requested = true;
                 }
-                if ui.button("Go").clicked() {
+                if ui.button(self.t("toolbar.go")).clicked() {
                     navigate_requested = true;
                 }
                 if self.mode == WorkspaceMode::TableEditor {
                     ui.separator();
-                    if ui.button("Insert row").clicked() {
+                    if ui.button(self.t("toolbar.insert_row")).clicked() {
                         insert_row_requested = true;
                     }
-                    if ui.button("Delete row").clicked() {
+                    if ui.button(self.t("toolbar.delete_row")).clicked() {
                         delete_row_requested = true;
                     }
-                    if ui.button("Insert column").clicked() {
+                    if ui.button(self.t("toolbar.insert_column")).clicked() {
                         insert_column_requested = true;
                     }
-                    if ui.button("Delete column").clicked() {
+                    if ui.button(self.t("toolbar.delete_column")).clicked() {
                         delete_column_requested = true;
                     }
                 }
                 ui.separator();
-                ui.selectable_value(&mut self.mode, WorkspaceMode::TableEditor, "Table Editor");
-                ui.selectable_value(&mut self.mode, WorkspaceMode::TextEditor, "Text Editor");
-                ui.selectable_value(&mut self.mode, WorkspaceMode::Viewer, "Viewer");
+                ui.selectable_value(
+                    &mut self.mode,
+                    WorkspaceMode::TableEditor,
+                    table_editor_label,
+                );
+                ui.selectable_value(&mut self.mode, WorkspaceMode::TextEditor, text_editor_label);
+                ui.selectable_value(&mut self.mode, WorkspaceMode::Viewer, viewer_label);
             });
         });
         if open_requested {

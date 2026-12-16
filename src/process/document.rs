@@ -1586,6 +1586,52 @@ impl CsvDocument {
 
     /// ```text
     /// 責務: [
+    /// redo_history: 進め直せる編集操作を新しい順の一覧で返す
+    /// ]
+    /// 処理: [
+    /// 1: redo履歴を要約する。履歴は変更しない
+    /// ]
+    /// 引数: [
+    /// ]
+    /// 戻り値: [
+    /// Vec<HistoryEntry>: 新しい順の一覧。positionは、その操作の直後の状態へ進むのに必要なredo回数
+    /// ]
+    /// ```
+    pub fn redo_history(&self) -> Vec<HistoryEntry> {
+        self.history.redo_entries()
+    }
+
+    /// ```text
+    /// 責務: [
+    /// advance_history_position: 既存のredoを繰り返して履歴の時点へ進む
+    /// ]
+    /// 処理: [
+    /// 1: redoをposition回、またはredoできなくなるまで繰り返す
+    /// ]
+    /// 引数: [
+    /// position: 進めるredo回数（redo_historyのposition）
+    /// ]
+    /// 戻り値: [
+    /// usize: 実際に行ったredo回数
+    /// ]
+    /// エラー: [
+    /// DocumentError: transaction中、または履歴が現在tableと一致しない場合。途中で失敗しても行った分は進んだまま
+    /// ]
+    /// ```
+    pub fn advance_history_position(&mut self, position: usize) -> Result<usize, DocumentError> {
+        self.ensure_no_transaction("advance_history_position")?;
+        let mut steps = 0;
+        while steps < position {
+            if !self.redo()? {
+                break;
+            }
+            steps += 1;
+        }
+        Ok(steps)
+    }
+
+    /// ```text
+    /// 責務: [
     /// restore_history_position: 既存のundoを繰り返して履歴の時点へ戻す
     /// ]
     /// 処理: [

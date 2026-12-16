@@ -88,6 +88,60 @@ fn restore_goes_back_and_redo_returns() -> TestResult {
 #[test]
 // {
 // 責務: [
+// redo_side_is_listed_and_advance_returns: 復元後のredo一覧と「ここへ進む」の復元を確認する
+// ]
+// 引数: [
+// ]
+// 戻り値: [
+// TestResult: 成功時はOk
+// ]
+// }
+fn redo_side_is_listed_and_advance_returns() -> TestResult {
+    let (_directory, mut document) = document_with_three_edits()?;
+    assert!(document.redo_history().is_empty());
+
+    document.restore_history_position(2)?;
+    let entries = document.redo_history();
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0].position, 2);
+    assert_eq!(entries[1].position, 1);
+    assert_eq!(entries[0].label, "セルの編集");
+
+    assert_eq!(document.advance_history_position(1)?, 1);
+    assert_eq!(document.cell_a1("A2")?, Some("x2"));
+    assert_eq!(document.redo_history().len(), 1);
+
+    assert_eq!(document.advance_history_position(9)?, 1);
+    assert_eq!(document.cell_a1("A2")?, Some("x3"));
+    assert!(document.redo_history().is_empty());
+    Ok(())
+}
+
+#[test]
+// {
+// 責務: [
+// advance_is_refused_during_transaction: transaction中の「ここへ進む」拒否を確認する
+// ]
+// 引数: [
+// ]
+// 戻り値: [
+// TestResult: 成功時はOk
+// ]
+// }
+fn advance_is_refused_during_transaction() -> TestResult {
+    let (_directory, mut document) = document_with_three_edits()?;
+    document.restore_history_position(1)?;
+    document.begin_transaction()?;
+
+    let result = document.advance_history_position(1);
+
+    assert!(matches!(result, Err(DocumentError::Transaction(_))));
+    Ok(())
+}
+
+#[test]
+// {
+// 責務: [
 // restore_zero_is_noop: position 0が何もしないことを確認する
 // ]
 // 引数: [

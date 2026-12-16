@@ -635,6 +635,37 @@ impl EditHistory {
 
     // ```text
     // 責務: [
+    // redo_entries: redo履歴を新しい順の一覧へ要約する
+    // ]
+    // 処理: [
+    // 1: redo stackを先頭（最も遠い操作）から辿る
+    // 2: 各commandを日本語名と変更件数へ要約し、positionに必要なredo回数を入れる
+    // ]
+    // 引数: [
+    // self: 履歴状態
+    // ]
+    // 戻り値: [
+    // Vec<HistoryEntry>: 新しい順の一覧。positionは、その操作の直後の状態へ進むのに必要なredo回数
+    // ]
+    // ```
+    pub(super) fn redo_entries(&self) -> Vec<HistoryEntry> {
+        let total = self.redo.len();
+        self.redo
+            .iter()
+            .enumerate()
+            .map(|(index, command)| {
+                let (label, changed_count) = command.operation.describe();
+                HistoryEntry {
+                    position: total - index,
+                    label,
+                    changed_count,
+                }
+            })
+            .collect()
+    }
+
+    // ```text
+    // 責務: [
     // mark_saved: 現在のCSV状態IDを保存済み状態として記録する
     // ]
     // 処理: [

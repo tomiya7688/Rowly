@@ -4,6 +4,8 @@ use std::hash::{Hash, Hasher};
 use crate::process::view_filter::{ViewFilter, distinct_values};
 use crate::process::{CsvDocument, SortDirection, SortKey, SortKind};
 
+use super::{Language, tr, tr_args};
+
 /// ```text
 /// 責務: [
 /// ViewSortDirection: 表示だけの並べ替えの方向を表す（並べ替えなしはOptionのNoneで表す）
@@ -420,23 +422,30 @@ impl ViewOrderState {
     /// ]
     /// 引数: [
     /// selected_document_row: 選択中セルの文書行（0始まり）
+    /// language: 説明文の表示言語（カタログのキー view.* から取り出す）
     /// ]
     /// 戻り値: [
     /// Option<String>: 並べ替え中なら説明文、そうでなければNone。元の行は行見出しと同じ1始まり
     /// ]
     /// ```
-    pub fn status_text(&self, selected_document_row: usize) -> Option<String> {
+    pub fn status_text(&self, selected_document_row: usize, language: Language) -> Option<String> {
         let mut parts = Vec::new();
         if let Some((column, direction)) = self.view_sort {
-            let label = match direction {
-                ViewSortDirection::Ascending => "昇順",
-                ViewSortDirection::Descending => "降順",
-            };
-            parts.push(format!(
-                "表示の並べ替え: 列 {} {} (CSVは変わりません) / 選択中の元の行: 行 {}",
-                column + 1,
-                label,
-                selected_document_row + 1
+            let label = tr(
+                language,
+                match direction {
+                    ViewSortDirection::Ascending => "view.sort_ascending",
+                    ViewSortDirection::Descending => "view.sort_descending",
+                },
+            );
+            parts.push(tr_args(
+                language,
+                "view.sort_status",
+                &[
+                    ("column", &(column + 1).to_string()),
+                    ("direction", &label),
+                    ("row", &(selected_document_row + 1).to_string()),
+                ],
             ));
         }
         if !self.filters.is_empty() {
@@ -445,11 +454,14 @@ impl ViewOrderState {
                 .iter()
                 .map(|filter| (filter.column + 1).to_string())
                 .collect();
-            parts.push(format!(
-                "絞り込み: 列 {}（{} 行を表示中 / 全 {} 行、CSVは変わりません）",
-                columns.join("・"),
-                self.view_order.len(),
-                self.total_rows
+            parts.push(tr_args(
+                language,
+                "view.filter_status",
+                &[
+                    ("columns", &columns.join("・")),
+                    ("shown", &self.view_order.len().to_string()),
+                    ("total", &self.total_rows.to_string()),
+                ],
             ));
         }
         if parts.is_empty() {
@@ -541,7 +553,12 @@ mod tests {
         assert_eq!(state.document_row(1), 3);
         assert_eq!(document.cell(state.document_row(1), 0), Some("a"));
         assert_eq!(state.document_row(3), 2);
-        assert!(state.status_text(3).expect("status").contains("昇順"));
+        assert!(
+            state
+                .status_text(3, Language::Ja)
+                .expect("status")
+                .contains("昇順")
+        );
     }
 
     /// ```text
@@ -579,7 +596,7 @@ mod tests {
         state.refresh(&document);
         assert_eq!(state.row_number_label(1), 2);
         assert_eq!(state.row_number_label(3), 4);
-        let text = state.status_text(3).expect("status");
+        let text = state.status_text(3, Language::Ja).expect("status");
         assert!(text.ends_with("選択中の元の行: 行 4"));
     }
 
@@ -598,7 +615,7 @@ mod tests {
             assert_eq!(state.row_number_label(row), row + 1);
             assert_eq!(state.document_row(row), row);
         }
-        assert_eq!(state.status_text(2), None);
+        assert_eq!(state.status_text(2, Language::Ja), None);
     }
 
     /// ```text
@@ -638,7 +655,7 @@ mod tests {
         // 矢印移動は隠れた行を飛ばす
         assert_eq!(state.neighbor_row(1, 1), 3);
         assert_eq!(state.neighbor_row(3, 1), 3);
-        let text = state.status_text(1).expect("status");
+        let text = state.status_text(1, Language::Ja).expect("status");
         assert!(text.contains("絞り込み: 列 1（2 行を表示中 / 全 4 行、CSVは変わりません）"));
     }
 

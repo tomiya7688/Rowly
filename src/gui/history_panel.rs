@@ -16,7 +16,7 @@ impl RowlyApp {
         let mut restore_position = None;
         let mut advance_position = None;
         let mut close_requested = false;
-        egui::Window::new("履歴")
+        egui::Window::new(self.t("history.title"))
             .id(egui::Id::new("history_panel"))
             .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-8.0, 40.0))
             .title_bar(false)
@@ -24,8 +24,8 @@ impl RowlyApp {
             .default_width(260.0)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.heading("履歴");
-                    if ui.button("閉じる").clicked() {
+                    ui.heading(self.t("history.title"));
+                    if ui.button(self.t("history.close")).clicked() {
                         close_requested = true;
                     }
                 });
@@ -41,15 +41,24 @@ impl RowlyApp {
                     .map(|document| document.redo_history())
                     .unwrap_or_default();
                 if entries.is_empty() && redo_entries.is_empty() {
-                    ui.label("操作履歴はありません。");
+                    ui.label(self.t("history.empty"));
                 }
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     for entry in &entries {
                         ui.horizontal(|ui| {
-                            ui.label(format!("{}（{}件）", entry.label, entry.changed_count));
+                            ui.label(self.t_args(
+                                "history.entry",
+                                &[
+                                    ("label", entry.label),
+                                    ("count", &entry.changed_count.to_string()),
+                                ],
+                            ));
                             // position 0は現在の状態なので、戻す操作は不要
                             if ui
-                                .add_enabled(entry.position > 0, egui::Button::new("ここへ戻す"))
+                                .add_enabled(
+                                    entry.position > 0,
+                                    egui::Button::new(self.t("history.restore")),
+                                )
                                 .clicked()
                             {
                                 restore_position = Some(entry.position);
@@ -61,12 +70,15 @@ impl RowlyApp {
                         ui.horizontal(|ui| {
                             ui.add_enabled(
                                 false,
-                                egui::Label::new(format!(
-                                    "{}（{}件）",
-                                    entry.label, entry.changed_count
+                                egui::Label::new(self.t_args(
+                                    "history.entry",
+                                    &[
+                                        ("label", entry.label),
+                                        ("count", &entry.changed_count.to_string()),
+                                    ],
                                 )),
                             );
-                            if ui.button("ここへ進む").clicked() {
+                            if ui.button(self.t("history.advance")).clicked() {
                                 advance_position = Some(entry.position);
                             }
                         });
@@ -103,7 +115,7 @@ impl RowlyApp {
                     .map(|document| self.calculation_engine.recalculate_all(document))
                 {
                     Some(Err(error)) => error.to_string(),
-                    _ => format!("{steps}段進めました"),
+                    _ => self.t_args("history.advanced", &[("steps", &steps.to_string())]),
                 };
                 self.clamp_selection();
             }
@@ -132,7 +144,7 @@ impl RowlyApp {
                     .map(|document| self.calculation_engine.recalculate_all(document))
                 {
                     Some(Err(error)) => error.to_string(),
-                    _ => format!("{steps}段戻しました"),
+                    _ => self.t_args("history.restored", &[("steps", &steps.to_string())]),
                 };
                 self.clamp_selection();
             }

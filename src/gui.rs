@@ -26,12 +26,15 @@ mod fonts;
 mod help;
 #[path = "gui/history_panel.rs"]
 mod history_panel;
+#[path = "gui/i18n.rs"]
+mod i18n;
 #[path = "gui/table_editor.rs"]
 mod table_editor;
 #[path = "gui/view_order.rs"]
 mod view_order;
 pub use fonts::install_japanese_font;
 pub use help::{HelpDocument, HelpTarget};
+pub use i18n::{ALL_LANGUAGES, Language, tr, tr_args};
 
 // {
 //   責務: [CELL_WIDTH: grid cell・column headerの表示幅をpixel単位で定義する。]
@@ -113,7 +116,7 @@ enum WorkspaceMode {
 
 // {
 //   責務: [RowlyApp: CSV documentとGUI各画面の状態を保持し、ユーザー操作をprocess APIへ仲介する。]
-//   フィールド: [mode/help_return_mode: 現在画面とhelpからの復帰先。 path_input/reference_input: pathとcell address入力。 code_buffer/code_buffer_dirty: CSV text編集値と未適用状態。 document/file_watcher: 開いたCSVと外部変更監視。 status/zoom: 表示messageと拡大率。 selection/selection_anchor: 選択cellと範囲起点。 editing/edit_value: inline edit状態と入力text。 validation_candidates_open/validation_candidate_index: 入力候補popup状態。 help: help viewer。 view: 表示だけの並べ替え状態と表示行から文書行への対応表。 history_panel_open: 操作履歴パネルの開閉。]
+//   フィールド: [mode/help_return_mode: 現在画面とhelpからの復帰先。 path_input/reference_input: pathとcell address入力。 code_buffer/code_buffer_dirty: CSV text編集値と未適用状態。 document/file_watcher: 開いたCSVと外部変更監視。 status/zoom: 表示messageと拡大率。 selection/selection_anchor: 選択cellと範囲起点。 editing/edit_value: inline edit状態と入力text。 validation_candidates_open/validation_candidate_index: 入力候補popup状態。 help: help viewer。 view: 表示だけの並べ替え状態と表示行から文書行への対応表。 history_panel_open: 操作履歴パネルの開閉。 language: 画面の表示言語。]
 // }
 pub struct RowlyApp {
     mode: WorkspaceMode,
@@ -142,6 +145,7 @@ pub struct RowlyApp {
     help: help::HelpViewer,
     view: view_order::ViewOrderState,
     history_panel_open: bool,
+    language: Language,
 }
 
 impl Default for RowlyApp {
@@ -152,6 +156,7 @@ impl Default for RowlyApp {
     //   戻り値: [RowlyApp: CSV未読込の初期GUI状態。]
     // }
     fn default() -> Self {
+        let language = i18n::initial_language();
         Self {
             mode: WorkspaceMode::TableEditor,
             help_return_mode: WorkspaceMode::TableEditor,
@@ -168,7 +173,7 @@ impl Default for RowlyApp {
             calculation_trigger: CalculationTrigger::DependencyChange,
             calculation_editor_target: None,
             file_watcher: None,
-            status: "CSV ファイルを開いてください".to_owned(),
+            status: tr(language, "status.open_csv"),
             zoom: 100.0,
             selection: CellRef::new(0, 0),
             selection_anchor: CellRef::new(0, 0),
@@ -179,11 +184,46 @@ impl Default for RowlyApp {
             help: help::HelpViewer::default(),
             view: view_order::ViewOrderState::default(),
             history_panel_open: false,
+            language,
         }
     }
 }
 
 impl RowlyApp {
+    // {
+    //   責務: [t: 現在の表示言語でカタログのキーを文字へ変換する。]
+    //   処理: [i18n::trへ現在のlanguageとキーを渡す。]
+    //   引数: [self: 表示言語を持つ画面状態。 key: カタログのキー。]
+    //   戻り値: [String: 画面に出す文。]
+    // }
+    pub(super) fn t(&self, key: &str) -> String {
+        tr(self.language, key)
+    }
+
+    // {
+    //   責務: [t_args: 名前付き引数を含む文を現在の表示言語で組み立てる。]
+    //   処理: [i18n::tr_argsへ現在のlanguageとキーと引数を渡す。]
+    //   引数: [self: 表示言語を持つ画面状態。 key: カタログのキー。 args: （引数名, 値）の一覧。]
+    //   戻り値: [String: 引数を埋めた文。]
+    // }
+    pub(super) fn t_args(&self, key: &str, args: &[(&str, &str)]) -> String {
+        tr_args(self.language, key, args)
+    }
+
+    // {
+    //   責務: [set_language: 表示言語を切り替えて利用者の設定へ保存する。]
+    //   処理: [languageを更新し、保存を試みる（失敗しても画面は動かす）。]
+    //   引数: [self: 表示言語を持つ画面状態。 language: 新しい表示言語。]
+    //   戻り値: [(): 無し。]
+    //   副作用: [利用者の設定ファイルを更新する。]
+    // }
+    pub(super) fn set_language(&mut self, language: Language) {
+        if self.language != language {
+            self.language = language;
+            i18n::persist_language(language);
+        }
+    }
+
     // {
     //   責務: [show_workspace: 選択中modeに対応するhelp・table・text・viewer画面を描画する。]
     //   処理: [document未読込表示、mode別widget、text buffer変更状態を更新する。]
@@ -209,12 +249,12 @@ impl RowlyApp {
 
             match self.mode {
                 WorkspaceMode::TableEditor => {
-                    ui.heading("Table Editor");
+                    ui.heading(self.t("toolbar.table_editor"));
                     self.show_calculation_panel(ui);
                     self.show_editor_grid(ui);
                 }
                 WorkspaceMode::TextEditor => {
-                    ui.heading("Text Editor");
+                    ui.heading(self.t("toolbar.text_editor"));
                     ui.label("CSVテキストを編集し、Apply Codeで入力規則を確認して反映します。");
                     if self.code_buffer_dirty {
                         ui.weak("未適用のコード変更があります");
@@ -236,7 +276,7 @@ impl RowlyApp {
                 }
                 WorkspaceMode::Viewer => {
                     let document = self.document.as_ref().expect("document checked above");
-                    ui.heading("Viewer");
+                    ui.heading(self.t("toolbar.viewer"));
                     self.show_table_preview(ui, document, &self.calculation_engine, true);
                 }
                 WorkspaceMode::Help => unreachable!("handled before workspace rendering"),
@@ -334,18 +374,20 @@ impl RowlyApp {
                 ui.label(&self.status);
                 if let Some(document) = self.document.as_ref() {
                     ui.separator();
-                    ui.label(format!(
-                        "{} rows × {} columns",
-                        document.row_count(),
-                        document.column_count()
+                    ui.label(self.t_args(
+                        "status.dimensions",
+                        &[
+                            ("rows", &document.row_count().to_string()),
+                            ("columns", &document.column_count().to_string()),
+                        ],
                     ));
-                    ui.label(if self.code_buffer_dirty {
-                        "Code buffer modified"
+                    ui.label(self.t(if self.code_buffer_dirty {
+                        "status.code_modified"
                     } else if document.is_dirty() {
-                        "Modified"
+                        "status.modified"
                     } else {
-                        "Saved"
-                    });
+                        "status.saved"
+                    }));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if self.mode != WorkspaceMode::Help {

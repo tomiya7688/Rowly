@@ -89,4 +89,169 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "view.filter_status",
         "Фильтр: столбец {columns} (показано строк: {shown} из {total}; CSV не меняется)",
     ),
+    (
+        "clipboard.copy_failed",
+        "Не удалось скопировать значения CSV в буфер обмена: {error}",
+    ),
+    (
+        "clipboard.apply_code_first",
+        "Сначала примените ожидающие изменения CSV в текстовом редакторе",
+    ),
+    (
+        "clipboard.no_change",
+        "Вставленные значения не содержат изменений",
+    ),
+    ("clipboard.pasted", "Значения CSV вставлены"),
+    ("file.opened", "Открыт {path}"),
+    (
+        "file.opened_no_watch",
+        "Открыт {path} (не удалось начать отслеживание внешних изменений: {error}; проверка при сохранении остаётся включённой)",
+    ),
+    (
+        "project.no_file_source",
+        "В проекте нет файлового источника",
+    ),
+    (
+        "project.source_opened_path",
+        "Открыт источник `{source}` из {path}",
+    ),
+    (
+        "project.source_opened",
+        "Открыт источник проекта `{source}`",
+    ),
+    (
+        "project.save_before_switch",
+        "Сохраните изменения перед переключением источника",
+    ),
+    ("file.nothing_to_save", "Нет CSV для сохранения"),
+    ("file.saved", "Сохранён {path}"),
+    ("conflict.heading", "Конфликты внешних изменений ({count})"),
+    ("conflict.item", "Конфликт {number}"),
+    (
+        "conflict.structural",
+        "Конфликт структуры строк: {reason}. В качестве текущего значения используется версия на диске.",
+    ),
+    (
+        "conflict.row_counts",
+        "Базовая {baseline} строк / Локальная {local} строк / Диск {disk} строк",
+    ),
+    ("conflict.row_diff", "Строка {row}: {detail}"),
+    (
+        "conflict.reapply_table",
+        "Применить всю локальную таблицу заново",
+    ),
+    (
+        "conflict.reapply_cells",
+        "Применить локальные конфликтующие значения заново",
+    ),
+    (
+        "conflict.table_reapplied",
+        "Локальная таблица применена заново ({count} строк)",
+    ),
+    (
+        "conflict.cells_reapplied",
+        "Заново применено локальных конфликтующих ячеек: {count}",
+    ),
+    ("external.detected", "Обнаружено внешнее изменение"),
+    (
+        "external.synced",
+        "Внешние изменения в {path} синхронизированы",
+    ),
+    (
+        "external.synced_with_conflicts",
+        "Внешние изменения в {path} синхронизированы (сохранено нерешённых локальных изменений: {count})",
+    ),
+    (
+        "external.watch_stopped",
+        "Отслеживание файлов остановлено: {error}. Проверка при сохранении остаётся включённой",
+    ),
+    (
+        "external.watch_stopped_suffix",
+        "(Отслеживание файлов остановлено: {error}. Проверка при сохранении остаётся включённой)",
+    ),
+    (
+        "external.calc_failed_suffix",
+        "(Не удалось обновить результаты вычислений: {error})",
+    ),
+    ("status.join", "{status}. {details}"),
+    (
+        "table.empty",
+        "В CSV нет ячеек. Вставьте строки или столбцы, чтобы начать редактирование.",
+    ),
+    (
+        "table.no_allowed_values",
+        "В этом столбце нет допустимых значений",
+    ),
+    (
+        "workspace.empty",
+        "Откройте CSV, и здесь появится рабочая область.",
+    ),
+    (
+        "text_editor.guidance",
+        "Измените текст CSV, затем используйте Apply Code, чтобы проверить правила ввода и применить его.",
+    ),
+    ("text_editor.unapplied", "Есть неприменённые изменения кода"),
+    (
+        "validation.rejected",
+        "Невозможно применить из-за нарушения правил ввода: {details}",
+    ),
+    (
+        "validation.rejected_more",
+        "Невозможно применить из-за нарушения правил ввода: {details}; и ещё {remaining}",
+    ),
+    ("calc.title", "Вычисление для {range}"),
+    ("calc.raw_value", "Исходное значение CSV ({cell}): {value}"),
+    ("calc.open_raw", "Открыть исходный CSV в коде"),
+    ("calc.expression", "Выражение"),
+    ("calc.trigger_auto", "Автоматически"),
+    ("calc.trigger_manual", "Вручную"),
+    ("calc.apply", "Применить"),
+    ("calc.recalculate", "Пересчитать"),
+    ("calc.remove", "Удалить"),
+    ("calc.result", "Результат: {value}"),
+    ("calc.result_pending", "Результат: ожидается"),
+    ("calc.result_stale", "Результат: {value} (устарел)"),
+    ("calc.error", "Ошибка вычисления: {error}"),
+    ("calc.dependencies", "Зависимости: {dependencies}"),
+    (
+        "calc.csv_only_note",
+        "Один CSV не может хранить правила вычислений. Откройте проект, чтобы сохранить их в generated.rly.",
+    ),
+    (
+        "calc.shortcuts",
+        "Горячие клавиши: Ctrl+Enter привязать · F9 пересчитать · Ctrl+Shift+K отвязать · Ctrl+Shift+F показать редактор",
+    ),
+    (
+        "calc.status.raw_shown",
+        "В коде можно посмотреть исходное значение CSV ячейки {cell}",
+    ),
+    (
+        "calc.status.editor_shown",
+        "Показан редактор вычислений для выбранной ячейки",
+    ),
+    (
+        "calc.status.unknown_command",
+        "Неизвестная команда: {command}",
+    ),
+    (
+        "calc.status.recalculated",
+        "Результаты вычислений обновлены",
+    ),
+    (
+        "calc.status.removed",
+        "Правило вычисления для {range} удалено",
+    ),
+    ("calc.status.none", "Для {range} нет правила вычисления"),
+    (
+        "calc.status.single_binding",
+        "Введите выражение как один Calculation Binding",
+    ),
+    (
+        "calc.status.applied",
+        "Правило вычисления для {range} применено",
+    ),
+    (
+        "calc.status.managed_by_user_rly",
+        "Это правило вычисления управляется в user.rly. Измените user.rly.",
+    ),
 ];

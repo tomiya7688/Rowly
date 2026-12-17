@@ -89,4 +89,175 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "view.filter_status",
         "Filter: Spalte {columns} ({shown} Zeilen angezeigt von {total}; CSV bleibt unverändert)",
     ),
+    (
+        "clipboard.copy_failed",
+        "CSV-Werte können nicht in die Zwischenablage kopiert werden: {error}",
+    ),
+    (
+        "clipboard.apply_code_first",
+        "Wenden Sie zuerst die ausstehenden CSV-Änderungen im Texteditor an",
+    ),
+    (
+        "clipboard.no_change",
+        "Die eingefügten Werte enthalten keine Änderungen",
+    ),
+    ("clipboard.pasted", "CSV-Werte eingefügt"),
+    ("file.opened", "{path} geöffnet"),
+    (
+        "file.opened_no_watch",
+        "{path} geöffnet (Überwachung externer Änderungen nicht möglich: {error}; die Prüfung beim Speichern bleibt aktiv)",
+    ),
+    (
+        "project.no_file_source",
+        "Das Projekt hat keine Dateiquelle",
+    ),
+    (
+        "project.source_opened_path",
+        "Quelle `{source}` von {path} geöffnet",
+    ),
+    ("project.source_opened", "Projektquelle `{source}` geöffnet"),
+    (
+        "project.save_before_switch",
+        "Speichern Sie Ihre Änderungen, bevor Sie die Quelle wechseln",
+    ),
+    (
+        "file.nothing_to_save",
+        "Es gibt keine CSV-Datei zum Speichern",
+    ),
+    ("file.saved", "{path} gespeichert"),
+    (
+        "conflict.heading",
+        "Konflikte durch externe Änderungen ({count})",
+    ),
+    ("conflict.item", "Konflikt {number}"),
+    (
+        "conflict.structural",
+        "Zeilenstruktur-Konflikt: {reason}. Die Version auf dem Datenträger wird als aktueller Wert verwendet.",
+    ),
+    (
+        "conflict.row_counts",
+        "Basis {baseline} Zeilen / Lokal {local} Zeilen / Datenträger {disk} Zeilen",
+    ),
+    ("conflict.row_diff", "Zeile {row}: {detail}"),
+    (
+        "conflict.reapply_table",
+        "Gesamte lokale Tabelle erneut anwenden",
+    ),
+    (
+        "conflict.reapply_cells",
+        "Lokale Konfliktwerte erneut anwenden",
+    ),
+    (
+        "conflict.table_reapplied",
+        "Lokale Tabelle mit {count} Zeilen erneut angewendet",
+    ),
+    (
+        "conflict.cells_reapplied",
+        "{count} lokale Konfliktzellen erneut angewendet",
+    ),
+    ("external.detected", "Externe Änderung erkannt"),
+    (
+        "external.synced",
+        "Externe Änderungen in {path} synchronisiert",
+    ),
+    (
+        "external.synced_with_conflicts",
+        "Externe Änderungen in {path} synchronisiert ({count} ungelöste lokale Änderungen beibehalten)",
+    ),
+    (
+        "external.watch_stopped",
+        "Dateiüberwachung beendet: {error}. Die Prüfung beim Speichern bleibt aktiv",
+    ),
+    (
+        "external.watch_stopped_suffix",
+        "(Dateiüberwachung beendet: {error}. Die Prüfung beim Speichern bleibt aktiv)",
+    ),
+    (
+        "external.calc_failed_suffix",
+        "(Berechnungsergebnisse konnten nicht aktualisiert werden: {error})",
+    ),
+    ("status.join", "{status}. {details}"),
+    (
+        "table.empty",
+        "Die CSV-Datei enthält keine Zellen. Fügen Sie Zeilen oder Spalten ein, um mit der Bearbeitung zu beginnen.",
+    ),
+    (
+        "table.no_allowed_values",
+        "Diese Spalte hat keine zulässigen Werte",
+    ),
+    (
+        "workspace.empty",
+        "Öffnen Sie eine CSV-Datei, um hier den Arbeitsbereich anzuzeigen.",
+    ),
+    (
+        "text_editor.guidance",
+        "Bearbeiten Sie den CSV-Text und prüfen Sie die Eingaberegeln mit Apply Code, um ihn zu übernehmen.",
+    ),
+    (
+        "text_editor.unapplied",
+        "Es gibt nicht angewendete Code-Änderungen",
+    ),
+    (
+        "validation.rejected",
+        "Wegen Verstößen gegen Eingaberegeln nicht anwendbar: {details}",
+    ),
+    (
+        "validation.rejected_more",
+        "Wegen Verstößen gegen Eingaberegeln nicht anwendbar: {details}; und {remaining} weitere",
+    ),
+    ("calc.title", "Berechnung für {range}"),
+    ("calc.raw_value", "CSV-Rohwert ({cell}): {value}"),
+    ("calc.open_raw", "Roh-CSV im Code öffnen"),
+    ("calc.expression", "Ausdruck"),
+    ("calc.trigger_auto", "Automatisch"),
+    ("calc.trigger_manual", "Manuell"),
+    ("calc.apply", "Anwenden"),
+    ("calc.recalculate", "Neu berechnen"),
+    ("calc.remove", "Entfernen"),
+    ("calc.result", "Ergebnis: {value}"),
+    ("calc.result_pending", "Ergebnis: ausstehend"),
+    ("calc.result_stale", "Ergebnis: {value} (veraltet)"),
+    ("calc.error", "Berechnungsfehler: {error}"),
+    ("calc.dependencies", "Abhängigkeiten: {dependencies}"),
+    (
+        "calc.csv_only_note",
+        "Eine CSV-Datei allein kann keine Berechnungsregeln speichern. Öffnen Sie ein Projekt, um sie in generated.rly zu speichern.",
+    ),
+    (
+        "calc.shortcuts",
+        "Tastenkürzel: Strg+Eingabe binden · F9 neu berechnen · Strg+Umschalt+K lösen · Strg+Umschalt+F Editor anzeigen",
+    ),
+    (
+        "calc.status.raw_shown",
+        "Code zeigt den CSV-Rohwert von {cell}",
+    ),
+    (
+        "calc.status.editor_shown",
+        "Berechnungseditor für die ausgewählte Zelle angezeigt",
+    ),
+    (
+        "calc.status.unknown_command",
+        "Unbekannter Befehl: {command}",
+    ),
+    (
+        "calc.status.recalculated",
+        "Berechnungsergebnisse aktualisiert",
+    ),
+    (
+        "calc.status.removed",
+        "Berechnungsregel von {range} entfernt",
+    ),
+    ("calc.status.none", "{range} hat keine Berechnungsregel"),
+    (
+        "calc.status.single_binding",
+        "Geben Sie den Ausdruck als einzelnes Calculation Binding ein",
+    ),
+    (
+        "calc.status.applied",
+        "Berechnungsregel von {range} angewendet",
+    ),
+    (
+        "calc.status.managed_by_user_rly",
+        "Diese Berechnungsregel wird in user.rly verwaltet. Bearbeiten Sie user.rly.",
+    ),
 ];

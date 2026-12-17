@@ -89,4 +89,142 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "view.filter_status",
         "필터: {columns}열 ({shown}행 표시 중 / 전체 {total}행, CSV는 변경되지 않음)",
     ),
+    (
+        "clipboard.copy_failed",
+        "CSV 값을 클립보드로 복사할 수 없습니다: {error}",
+    ),
+    (
+        "clipboard.apply_code_first",
+        "먼저 텍스트 편집기에서 적용되지 않은 CSV 변경을 적용하세요",
+    ),
+    ("clipboard.no_change", "붙여넣은 값에 변경이 없습니다"),
+    ("clipboard.pasted", "CSV 값을 붙여넣었습니다"),
+    ("file.opened", "{path}을(를) 열었습니다"),
+    (
+        "file.opened_no_watch",
+        "{path}을(를) 열었습니다(외부 변경 감시를 시작할 수 없습니다: {error}; 저장 시 확인은 유효합니다)",
+    ),
+    ("project.no_file_source", "프로젝트에 파일 소스가 없습니다"),
+    (
+        "project.source_opened_path",
+        "{path}의 소스 `{source}`을(를) 열었습니다",
+    ),
+    (
+        "project.source_opened",
+        "프로젝트 소스 `{source}`을(를) 열었습니다",
+    ),
+    (
+        "project.save_before_switch",
+        "소스를 전환하기 전에 변경 사항을 저장하세요",
+    ),
+    ("file.nothing_to_save", "저장할 CSV가 없습니다"),
+    ("file.saved", "{path}을(를) 저장했습니다"),
+    ("conflict.heading", "외부 변경 충돌 ({count})"),
+    ("conflict.item", "충돌 {number}"),
+    (
+        "conflict.structural",
+        "행 구조 충돌: {reason}. 디스크의 값을 현재 값으로 사용하고 있습니다.",
+    ),
+    (
+        "conflict.row_counts",
+        "기준 {baseline}행 / 로컬 {local}행 / 디스크 {disk}행",
+    ),
+    ("conflict.row_diff", "{row}행: {detail}"),
+    ("conflict.reapply_table", "로컬 표 전체를 다시 적용"),
+    ("conflict.reapply_cells", "로컬의 충돌 값을 다시 적용"),
+    (
+        "conflict.table_reapplied",
+        "로컬 표를 {count}행으로 다시 적용했습니다",
+    ),
+    (
+        "conflict.cells_reapplied",
+        "로컬의 충돌 셀 {count}개를 다시 적용했습니다",
+    ),
+    ("external.detected", "외부 변경을 감지했습니다"),
+    ("external.synced", "{path}의 외부 변경을 동기화했습니다"),
+    (
+        "external.synced_with_conflicts",
+        "{path}의 외부 변경을 동기화했습니다(해결되지 않은 로컬 변경 {count}건 유지)",
+    ),
+    (
+        "external.watch_stopped",
+        "파일 감시를 중지했습니다: {error}. 저장 시 확인은 유효합니다",
+    ),
+    (
+        "external.watch_stopped_suffix",
+        "(파일 감시를 중지했습니다: {error}. 저장 시 확인은 유효합니다)",
+    ),
+    (
+        "external.calc_failed_suffix",
+        "(계산 결과를 업데이트할 수 없습니다: {error})",
+    ),
+    ("status.join", "{status}. {details}"),
+    (
+        "table.empty",
+        "CSV에 셀이 없습니다. 행이나 열을 삽입하여 편집을 시작할 수 있습니다.",
+    ),
+    ("table.no_allowed_values", "이 열에는 허용 값이 없습니다"),
+    (
+        "workspace.empty",
+        "CSV를 열면 여기에 작업 공간이 표시됩니다.",
+    ),
+    (
+        "text_editor.guidance",
+        "CSV 텍스트를 편집한 뒤 Apply Code로 입력 규칙을 확인하고 반영합니다.",
+    ),
+    (
+        "text_editor.unapplied",
+        "적용되지 않은 코드 변경이 있습니다",
+    ),
+    (
+        "validation.rejected",
+        "입력 규칙 위반으로 적용할 수 없습니다: {details}",
+    ),
+    (
+        "validation.rejected_more",
+        "입력 규칙 위반으로 적용할 수 없습니다: {details}; 외 {remaining}건",
+    ),
+    ("calc.title", "{range}의 계산"),
+    ("calc.raw_value", "CSV 원시 값 ({cell}): {value}"),
+    ("calc.open_raw", "Code에서 원시 CSV 열기"),
+    ("calc.expression", "식"),
+    ("calc.trigger_auto", "자동"),
+    ("calc.trigger_manual", "수동"),
+    ("calc.apply", "적용"),
+    ("calc.recalculate", "다시 계산"),
+    ("calc.remove", "삭제"),
+    ("calc.result", "결과: {value}"),
+    ("calc.result_pending", "결과: 계산 대기 중"),
+    ("calc.result_stale", "결과: {value} (오래됨)"),
+    ("calc.error", "계산 오류: {error}"),
+    ("calc.dependencies", "의존 대상: {dependencies}"),
+    (
+        "calc.csv_only_note",
+        "CSV만으로는 계산 규칙을 저장할 수 없습니다. 프로젝트를 열면 generated.rly에 저장합니다.",
+    ),
+    (
+        "calc.shortcuts",
+        "단축키: Ctrl+Enter 바인딩 · F9 다시 계산 · Ctrl+Shift+K 바인딩 해제 · Ctrl+Shift+F 편집기 표시",
+    ),
+    (
+        "calc.status.raw_shown",
+        "Code에서 {cell}의 원시 CSV 값을 확인할 수 있습니다",
+    ),
+    (
+        "calc.status.editor_shown",
+        "선택한 셀의 계산 편집기를 표시했습니다",
+    ),
+    ("calc.status.unknown_command", "알 수 없는 명령: {command}"),
+    ("calc.status.recalculated", "계산 결과를 업데이트했습니다"),
+    ("calc.status.removed", "{range}의 계산 규칙을 삭제했습니다"),
+    ("calc.status.none", "{range}에는 계산 규칙이 없습니다"),
+    (
+        "calc.status.single_binding",
+        "식은 하나의 Calculation Binding으로 입력하세요",
+    ),
+    ("calc.status.applied", "{range}의 계산 규칙을 적용했습니다"),
+    (
+        "calc.status.managed_by_user_rly",
+        "이 계산 규칙은 user.rly에서 관리됩니다. user.rly를 편집하세요.",
+    ),
 ];

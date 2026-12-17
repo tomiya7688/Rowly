@@ -1,6 +1,8 @@
 use eframe::egui;
 
-use super::{CellRef, CsvDocument, CsvFileWatcher, RowlyApp, format_validation_violations};
+use super::{
+    CellRef, CsvDocument, CsvFileWatcher, RowlyApp, format_validation_violations, tr, tr_args,
+};
 
 impl RowlyApp {
     // {
@@ -20,8 +22,13 @@ impl RowlyApp {
         }
 
         let mut reapply_draft = None;
+        let language = self.language;
         egui::TopBottomPanel::top("external_conflicts").show(ctx, |ui| {
-            ui.heading(format!("外部変更の競合 ({draft_count})"));
+            ui.heading(tr_args(
+                language,
+                "conflict.heading",
+                &[("count", &draft_count.to_string())],
+            ));
             egui::ScrollArea::vertical()
                 .id_salt("external_conflict_list")
                 .max_height(190.0)
@@ -30,19 +37,28 @@ impl RowlyApp {
                         for (draft_index, draft) in
                             document.external_conflict_drafts().iter().enumerate()
                         {
-                            egui::CollapsingHeader::new(format!("競合 {}", draft_index + 1))
+                            egui::CollapsingHeader::new(tr_args(
+                                language,
+                                "conflict.item",
+                                &[("number", &(draft_index + 1).to_string())],
+                            ))
                                 .id_salt(draft_index)
                                 .default_open(true)
                                 .show(ui, |ui| {
                                     if let Some(reason) = draft.structural_conflict {
-                                        ui.label(format!(
-                                            "行構造の競合: {reason:?}。Disk を現在値として使っています。"
+                                        ui.label(tr_args(
+                                            language,
+                                            "conflict.structural",
+                                            &[("reason", &format!("{reason:?}"))],
                                         ));
-                                        ui.label(format!(
-                                            "Baseline {} 行 / Local {} 行 / Disk {} 行",
-                                            draft.baseline.len(),
-                                            draft.local.len(),
-                                            draft.disk.len()
+                                        ui.label(tr_args(
+                                            language,
+                                            "conflict.row_counts",
+                                            &[
+                                                ("baseline", &draft.baseline.len().to_string()),
+                                                ("local", &draft.local.len().to_string()),
+                                                ("disk", &draft.disk.len().to_string()),
+                                            ],
                                         ));
                                         egui::ScrollArea::vertical()
                                             .id_salt(("structural_diff", draft_index))
@@ -58,14 +74,23 @@ impl RowlyApp {
                                                     let local = draft.local.get(row);
                                                     let disk = draft.disk.get(row);
                                                     if baseline != local || baseline != disk {
-                                                        ui.monospace(format!(
-                                                            "行 {}: B={baseline:?}  L={local:?}  D={disk:?}",
-                                                            row + 1
+                                                        ui.monospace(tr_args(
+                                                            language,
+                                                            "conflict.row_diff",
+                                                            &[
+                                                                ("row", &(row + 1).to_string()),
+                                                                (
+                                                                    "detail",
+                                                                    &format!(
+                                                                        "B={baseline:?}  L={local:?}  D={disk:?}"
+                                                                    ),
+                                                                ),
+                                                            ],
                                                         ));
                                                     }
                                                 }
                                             });
-                                        if ui.button("Local の表全体を再適用").clicked() {
+                                        if ui.button(tr(language, "conflict.reapply_table")).clicked() {
                                             reapply_draft = Some((draft_index, true));
                                         }
                                     }
@@ -77,7 +102,7 @@ impl RowlyApp {
                                         ));
                                     }
                                     if !draft.cell_conflicts.is_empty()
-                                        && ui.button("Local の競合値を再適用").clicked()
+                                        && ui.button(tr(language, "conflict.reapply_cells")).clicked()
                                     {
                                         reapply_draft = Some((draft_index, false));
                                     }
@@ -94,12 +119,20 @@ impl RowlyApp {
                 .expect("conflict panel requires an open document");
             self.status = if structural {
                 match document.reapply_local_structural_draft(draft_index) {
-                    Ok(count) => format!("Local の表を {count} 行で再適用しました"),
+                    Ok(count) => tr_args(
+                        language,
+                        "conflict.table_reapplied",
+                        &[("count", &count.to_string())],
+                    ),
                     Err(error) => error.to_string(),
                 }
             } else {
                 match document.reapply_local_cell_conflicts(draft_index) {
-                    Ok(count) => format!("Local の競合値を {count} セル再適用しました"),
+                    Ok(count) => tr_args(
+                        language,
+                        "conflict.cells_reapplied",
+                        &[("count", &count.to_string())],
+                    ),
                     Err(error) => error.to_string(),
                 }
             };
@@ -136,30 +169,35 @@ impl RowlyApp {
             .document
             .as_ref()
             .map_or(0, |document| document.external_conflict_drafts().len());
+        let language = self.language;
         self.status = match refresh {
             Some(Ok(true)) => self.document.as_ref().map_or_else(
-                || "外部変更を検知しました".to_owned(),
+                || tr(language, "external.detected"),
                 |document| {
+                    let path = document.path().display().to_string();
                     if conflict_count == 0 {
-                        format!("{} の外部変更を同期しました", document.path().display())
+                        tr_args(language, "external.synced", &[("path", &path)])
                     } else {
-                        format!(
-                            "{} の外部変更を同期しました（未解決のローカル変更を{conflict_count}件保持）",
-                            document.path().display()
+                        tr_args(
+                            language,
+                            "external.synced_with_conflicts",
+                            &[("path", &path), ("count", &conflict_count.to_string())],
                         )
                     }
                 },
             ),
             Some(Ok(false)) => watcher_error.as_ref().map_or_else(
                 || self.status.clone(),
-                |error| format!("ファイル監視を停止しました: {error}。保存時の確認は有効です"),
+                |error| tr_args(language, "external.watch_stopped", &[("error", error)]),
             ),
             Some(Err(error)) => error.to_string(),
             None => return,
         };
         if let Some(error) = watcher_error {
-            self.status.push_str(&format!(
-                "（ファイル監視を停止しました: {error}。保存時の確認は有効です）"
+            self.status.push_str(&tr_args(
+                language,
+                "external.watch_stopped_suffix",
+                &[("error", &error)],
             ));
         }
         if reloaded {
@@ -172,15 +210,24 @@ impl RowlyApp {
             }
             if let Some(document) = self.document.as_ref() {
                 if let Err(error) = self.calculation_engine.recalculate_all(document) {
-                    self.status
-                        .push_str(&format!("（計算結果を更新できませんでした: {error}）"));
+                    self.status.push_str(&tr_args(
+                        language,
+                        "external.calc_failed_suffix",
+                        &[("error", &error.to_string())],
+                    ));
                 }
                 let report = document.validation_report();
                 if !report.is_valid() {
-                    self.status = format!(
-                        "{}。{}",
-                        self.status,
-                        format_validation_violations(report.violations())
+                    self.status = tr_args(
+                        language,
+                        "status.join",
+                        &[
+                            ("status", &self.status),
+                            (
+                                "details",
+                                &format_validation_violations(report.violations(), language),
+                            ),
+                        ],
                     );
                 }
             }

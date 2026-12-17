@@ -5,7 +5,7 @@ use crate::process::calculation::CalculationEngine;
 
 use crate::project::SourceKind;
 
-use super::{CellRef, CsvDocument, CsvFileWatcher, ProjectSession, RowlyApp};
+use super::{CellRef, CsvDocument, CsvFileWatcher, ProjectSession, RowlyApp, tr};
 
 impl RowlyApp {
     // {
@@ -37,11 +37,13 @@ impl RowlyApp {
                     repaint_context.request_repaint();
                 });
                 self.status = match &watcher {
-                    Ok(_) => format!("{} を開きました", path.display()),
-                    Err(error) => format!(
-                        "{} を開きました（外部変更の監視を開始できません: {}; 保存時の確認は有効です）",
-                        path.display(),
-                        error
+                    Ok(_) => self.t_args("file.opened", &[("path", &path.display().to_string())]),
+                    Err(error) => self.t_args(
+                        "file.opened_no_watch",
+                        &[
+                            ("path", &path.display().to_string()),
+                            ("error", &error.to_string()),
+                        ],
                     ),
                 };
                 self.path_input = path.display().to_string();
@@ -63,7 +65,14 @@ impl RowlyApp {
         }
     }
 
+    // {
+    //   責務: [open_project: projectファイルを開き、最初のfile sourceを表示対象にする。]
+    //   処理: [ProjectSessionと計算規則つきdocumentを読み込み、画面状態を置き換えてstatusを言語別の文で設定する。]
+    //   引数: [path: projectファイル。 ctx: watcher通知用context。]
+    //   戻り値: [(): 成功時にdocumentと選択状態を置換し、失敗時はerrorをstatusへ表示する。]
+    // }
     fn open_project(&mut self, path: PathBuf, ctx: &egui::Context) {
+        let language = self.language;
         let result = (|| {
             let session = ProjectSession::open(&path).map_err(|error| error.to_string())?;
             let source = session
@@ -71,7 +80,7 @@ impl RowlyApp {
                 .sources
                 .iter()
                 .find(|source| source.kind == SourceKind::File)
-                .ok_or_else(|| "projectにfile sourceがありません".to_owned())?;
+                .ok_or_else(|| tr(language, "project.no_file_source"))?;
             let source_id = source.id.clone();
             let (document, calculation_engine) = session
                 .open_source_with_calculations(&source_id)
@@ -91,7 +100,13 @@ impl RowlyApp {
                 let watcher = CsvFileWatcher::new(document.path(), move || {
                     repaint_context.request_repaint();
                 });
-                self.status = format!("{} のsource `{source_id}` を開きました", path.display());
+                self.status = self.t_args(
+                    "project.source_opened_path",
+                    &[
+                        ("path", &path.display().to_string()),
+                        ("source", &source_id),
+                    ],
+                );
                 self.path_input = path.display().to_string();
                 self.code_buffer = code_buffer;
                 self.code_buffer_dirty = false;
@@ -119,7 +134,7 @@ impl RowlyApp {
     // }
     pub(super) fn save_csv(&mut self) {
         let Some(document) = self.document.as_mut() else {
-            self.status = "保存する CSV がありません".to_owned();
+            self.status = self.t("file.nothing_to_save");
             return;
         };
         if let Err(error) = document.save() {
@@ -130,7 +145,7 @@ impl RowlyApp {
         if self.project_session.is_some() && !self.save_project_calculations() {
             return;
         }
-        self.status = format!("{saved_path} を保存しました");
+        self.status = self.t_args("file.saved", &[("path", &saved_path)]);
     }
 
     fn save_project_calculations(&mut self) -> bool {
@@ -179,7 +194,7 @@ impl RowlyApp {
             || self.code_buffer_dirty
             || self.document.as_ref().is_some_and(CsvDocument::is_dirty);
         if has_unsaved_changes {
-            self.status = "sourceを切り替える前に変更をSaveしてください".to_owned();
+            self.status = self.t("project.save_before_switch");
             self.project_source_id = previous_source_id.map(str::to_owned);
             return;
         }
@@ -211,7 +226,7 @@ impl RowlyApp {
                     self.reference_input = self.selection.to_string();
                     self.editing = false;
                     self.validation_candidates_open = false;
-                    self.status = format!("project source `{source_id}` を開きました");
+                    self.status = self.t_args("project.source_opened", &[("source", source_id)]);
                 }
                 Err(error) => {
                     self.status = error.to_string();

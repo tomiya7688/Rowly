@@ -116,7 +116,7 @@ impl RowlyApp {
         }
 
         if row_count == 0 || column_count == 0 {
-            ui.label("CSVにセルがありません。行や列を挿入して編集を開始できます。");
+            ui.label(self.t("table.empty"));
         }
         if let Some(text) = self.view.status_text(self.selection.row(), self.language) {
             ui.label(text);
@@ -371,6 +371,7 @@ impl RowlyApp {
         if self.editing && self.validation_candidates_open {
             if let (Some(anchor), Some(candidates)) = (candidate_popup_anchor, allowed_values) {
                 let reference = self.selection;
+                let language = self.language;
                 let context = ui.ctx().clone();
                 egui::Area::new(egui::Id::new((
                     "validation-candidates",
@@ -383,7 +384,7 @@ impl RowlyApp {
                     egui::Frame::popup(ui.style()).show(ui, |ui| {
                         ui.set_min_width(anchor.width());
                         if candidates.is_empty() {
-                            ui.weak("この列には許可値がありません");
+                            ui.weak(super::tr(language, "table.no_allowed_values"));
                         } else {
                             egui::ScrollArea::vertical()
                                 .id_salt(("validation-candidate-list", reference))

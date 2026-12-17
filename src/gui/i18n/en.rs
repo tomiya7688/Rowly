@@ -86,4 +86,145 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "view.filter_status",
         "Filter: column {columns} (showing {shown} of {total} rows; CSV is unchanged)",
     ),
+    (
+        "clipboard.copy_failed",
+        "Cannot copy the CSV values to the clipboard: {error}",
+    ),
+    (
+        "clipboard.apply_code_first",
+        "Apply the pending CSV changes in the Text Editor first",
+    ),
+    (
+        "clipboard.no_change",
+        "The pasted values contain no changes",
+    ),
+    ("clipboard.pasted", "CSV values pasted"),
+    ("file.opened", "Opened {path}"),
+    (
+        "file.opened_no_watch",
+        "Opened {path} (cannot start watching for external changes: {error}; the check on save stays enabled)",
+    ),
+    ("project.no_file_source", "The project has no file source"),
+    (
+        "project.source_opened_path",
+        "Opened source `{source}` of {path}",
+    ),
+    ("project.source_opened", "Opened project source `{source}`"),
+    (
+        "project.save_before_switch",
+        "Save your changes before switching sources",
+    ),
+    ("file.nothing_to_save", "There is no CSV to save"),
+    ("file.saved", "Saved {path}"),
+    ("conflict.heading", "External change conflicts ({count})"),
+    ("conflict.item", "Conflict {number}"),
+    (
+        "conflict.structural",
+        "Row structure conflict: {reason}. Using the disk version as the current value.",
+    ),
+    (
+        "conflict.row_counts",
+        "Baseline {baseline} rows / Local {local} rows / Disk {disk} rows",
+    ),
+    ("conflict.row_diff", "Row {row}: {detail}"),
+    ("conflict.reapply_table", "Reapply the whole Local table"),
+    ("conflict.reapply_cells", "Reapply Local conflicting values"),
+    (
+        "conflict.table_reapplied",
+        "Reapplied the Local table with {count} rows",
+    ),
+    (
+        "conflict.cells_reapplied",
+        "Reapplied {count} Local conflicting cells",
+    ),
+    ("external.detected", "External change detected"),
+    ("external.synced", "Synced external changes in {path}"),
+    (
+        "external.synced_with_conflicts",
+        "Synced external changes in {path} (kept {count} unresolved local changes)",
+    ),
+    (
+        "external.watch_stopped",
+        "File watching stopped: {error}. The check on save stays enabled",
+    ),
+    (
+        "external.watch_stopped_suffix",
+        "(File watching stopped: {error}. The check on save stays enabled)",
+    ),
+    (
+        "external.calc_failed_suffix",
+        "(Could not update the calculation results: {error})",
+    ),
+    ("status.join", "{status}. {details}"),
+    (
+        "table.empty",
+        "The CSV has no cells. Insert rows or columns to start editing.",
+    ),
+    (
+        "table.no_allowed_values",
+        "This column has no allowed values",
+    ),
+    ("workspace.empty", "Open a CSV to show the workspace here."),
+    (
+        "text_editor.guidance",
+        "Edit the CSV text, then use Apply Code to check the validation rules and apply it.",
+    ),
+    ("text_editor.unapplied", "There are unapplied code changes"),
+    (
+        "validation.rejected",
+        "Cannot apply because of validation rule violations: {details}",
+    ),
+    (
+        "validation.rejected_more",
+        "Cannot apply because of validation rule violations: {details}; and {remaining} more",
+    ),
+    ("calc.title", "Calculation for {range}"),
+    ("calc.raw_value", "CSV raw value ({cell}): {value}"),
+    ("calc.open_raw", "Open raw CSV in Code"),
+    ("calc.expression", "Expression"),
+    ("calc.trigger_auto", "Automatic"),
+    ("calc.trigger_manual", "Manual"),
+    ("calc.apply", "Apply"),
+    ("calc.recalculate", "Recalculate"),
+    ("calc.remove", "Remove"),
+    ("calc.result", "Result: {value}"),
+    ("calc.result_pending", "Result: pending"),
+    ("calc.result_stale", "Result: {value} (stale)"),
+    ("calc.error", "Calculation error: {error}"),
+    ("calc.dependencies", "Dependencies: {dependencies}"),
+    (
+        "calc.csv_only_note",
+        "A CSV alone cannot store calculation rules. Open a project to save them to generated.rly.",
+    ),
+    (
+        "calc.shortcuts",
+        "Shortcuts: Ctrl+Enter bind · F9 recalculate · Ctrl+Shift+K unbind · Ctrl+Shift+F show editor",
+    ),
+    (
+        "calc.status.raw_shown",
+        "Code shows the raw CSV value of {cell}",
+    ),
+    (
+        "calc.status.editor_shown",
+        "Showed the Calculation Editor for the selected cell",
+    ),
+    ("calc.status.unknown_command", "Unknown command: {command}"),
+    ("calc.status.recalculated", "Calculation results updated"),
+    (
+        "calc.status.removed",
+        "Removed the calculation rule of {range}",
+    ),
+    ("calc.status.none", "{range} has no calculation rule"),
+    (
+        "calc.status.single_binding",
+        "Enter the expression as a single Calculation Binding",
+    ),
+    (
+        "calc.status.applied",
+        "Applied the calculation rule of {range}",
+    ),
+    (
+        "calc.status.managed_by_user_rly",
+        "This calculation rule is managed by user.rly. Edit user.rly instead.",
+    ),
 ];

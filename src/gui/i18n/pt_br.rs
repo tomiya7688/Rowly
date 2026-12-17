@@ -86,4 +86,172 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "view.filter_status",
         "Filtro: coluna {columns} ({shown} linhas exibidas de {total}; o CSV não muda)",
     ),
+    (
+        "clipboard.copy_failed",
+        "Não foi possível copiar os valores CSV para a área de transferência: {error}",
+    ),
+    (
+        "clipboard.apply_code_first",
+        "Aplique primeiro as alterações CSV pendentes no Editor de texto",
+    ),
+    (
+        "clipboard.no_change",
+        "Os valores colados não contêm alterações",
+    ),
+    ("clipboard.pasted", "Valores CSV colados"),
+    ("file.opened", "{path} aberto"),
+    (
+        "file.opened_no_watch",
+        "{path} aberto (não foi possível iniciar o monitoramento de alterações externas: {error}; a verificação ao salvar continua ativa)",
+    ),
+    (
+        "project.no_file_source",
+        "O projeto não tem uma fonte de arquivo",
+    ),
+    (
+        "project.source_opened_path",
+        "Fonte `{source}` de {path} aberta",
+    ),
+    (
+        "project.source_opened",
+        "Fonte de projeto `{source}` aberta",
+    ),
+    (
+        "project.save_before_switch",
+        "Salve as alterações antes de trocar de fonte",
+    ),
+    ("file.nothing_to_save", "Não há CSV para salvar"),
+    ("file.saved", "{path} salvo"),
+    (
+        "conflict.heading",
+        "Conflitos de alterações externas ({count})",
+    ),
+    ("conflict.item", "Conflito {number}"),
+    (
+        "conflict.structural",
+        "Conflito de estrutura de linhas: {reason}. A versão do disco está sendo usada como valor atual.",
+    ),
+    (
+        "conflict.row_counts",
+        "Base {baseline} linhas / Local {local} linhas / Disco {disk} linhas",
+    ),
+    ("conflict.row_diff", "Linha {row}: {detail}"),
+    ("conflict.reapply_table", "Reaplicar toda a tabela Local"),
+    (
+        "conflict.reapply_cells",
+        "Reaplicar os valores Local em conflito",
+    ),
+    (
+        "conflict.table_reapplied",
+        "A tabela Local foi reaplicada com {count} linhas",
+    ),
+    (
+        "conflict.cells_reapplied",
+        "{count} células Local em conflito foram reaplicadas",
+    ),
+    ("external.detected", "Alteração externa detectada"),
+    (
+        "external.synced",
+        "Alterações externas de {path} sincronizadas",
+    ),
+    (
+        "external.synced_with_conflicts",
+        "Alterações externas de {path} sincronizadas ({count} alterações locais não resolvidas mantidas)",
+    ),
+    (
+        "external.watch_stopped",
+        "O monitoramento de arquivos foi interrompido: {error}. A verificação ao salvar continua ativa",
+    ),
+    (
+        "external.watch_stopped_suffix",
+        "(O monitoramento de arquivos foi interrompido: {error}. A verificação ao salvar continua ativa)",
+    ),
+    (
+        "external.calc_failed_suffix",
+        "(Não foi possível atualizar os resultados do cálculo: {error})",
+    ),
+    ("status.join", "{status}. {details}"),
+    (
+        "table.empty",
+        "O CSV não tem células. Insira linhas ou colunas para começar a editar.",
+    ),
+    (
+        "table.no_allowed_values",
+        "Esta coluna não tem valores permitidos",
+    ),
+    (
+        "workspace.empty",
+        "Abra um CSV para mostrar o espaço de trabalho aqui.",
+    ),
+    (
+        "text_editor.guidance",
+        "Edite o texto CSV e use Apply Code para verificar as regras de validação e aplicá-lo.",
+    ),
+    (
+        "text_editor.unapplied",
+        "Há alterações de código não aplicadas",
+    ),
+    (
+        "validation.rejected",
+        "Não é possível aplicar devido a violações das regras de validação: {details}",
+    ),
+    (
+        "validation.rejected_more",
+        "Não é possível aplicar devido a violações das regras de validação: {details}; e mais {remaining}",
+    ),
+    ("calc.title", "Cálculo de {range}"),
+    ("calc.raw_value", "Valor bruto do CSV ({cell}): {value}"),
+    ("calc.open_raw", "Abrir o CSV bruto em Código"),
+    ("calc.expression", "Expressão"),
+    ("calc.trigger_auto", "Automático"),
+    ("calc.trigger_manual", "Manual"),
+    ("calc.apply", "Aplicar"),
+    ("calc.recalculate", "Recalcular"),
+    ("calc.remove", "Remover"),
+    ("calc.result", "Resultado: {value}"),
+    ("calc.result_pending", "Resultado: pendente"),
+    ("calc.result_stale", "Resultado: {value} (desatualizado)"),
+    ("calc.error", "Erro de cálculo: {error}"),
+    ("calc.dependencies", "Dependências: {dependencies}"),
+    (
+        "calc.csv_only_note",
+        "Um CSV sozinho não pode armazenar regras de cálculo. Abra um projeto para salvá-las em generated.rly.",
+    ),
+    (
+        "calc.shortcuts",
+        "Atalhos: Ctrl+Enter vincular · F9 recalcular · Ctrl+Shift+K desvincular · Ctrl+Shift+F mostrar editor",
+    ),
+    (
+        "calc.status.raw_shown",
+        "Código mostra o valor bruto do CSV de {cell}",
+    ),
+    (
+        "calc.status.editor_shown",
+        "O editor de cálculo da célula selecionada foi exibido",
+    ),
+    (
+        "calc.status.unknown_command",
+        "Comando desconhecido: {command}",
+    ),
+    (
+        "calc.status.recalculated",
+        "Resultados do cálculo atualizados",
+    ),
+    (
+        "calc.status.removed",
+        "A regra de cálculo de {range} foi removida",
+    ),
+    ("calc.status.none", "{range} não tem regra de cálculo"),
+    (
+        "calc.status.single_binding",
+        "Insira a expressão como um único Calculation Binding",
+    ),
+    (
+        "calc.status.applied",
+        "A regra de cálculo de {range} foi aplicada",
+    ),
+    (
+        "calc.status.managed_by_user_rly",
+        "Esta regra de cálculo é gerenciada em user.rly. Edite user.rly.",
+    ),
 ];

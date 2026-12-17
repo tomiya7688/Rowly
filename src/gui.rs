@@ -242,7 +242,7 @@ impl RowlyApp {
                 ui.vertical_centered(|ui| {
                     ui.add_space(120.0);
                     ui.heading("Rowly");
-                    ui.label("CSV を開くと、ここにワークスペースが表示されます。");
+                    ui.label(self.t("workspace.empty"));
                 });
                 return;
             }
@@ -255,9 +255,9 @@ impl RowlyApp {
                 }
                 WorkspaceMode::TextEditor => {
                     ui.heading(self.t("toolbar.text_editor"));
-                    ui.label("CSVテキストを編集し、Apply Codeで入力規則を確認して反映します。");
+                    ui.label(self.t("text_editor.guidance"));
                     if self.code_buffer_dirty {
-                        ui.weak("未適用のコード変更があります");
+                        ui.weak(self.t("text_editor.unapplied"));
                     }
                     let mut changed = false;
                     egui::ScrollArea::both().show(ui, |ui| {
@@ -439,10 +439,10 @@ fn column_label(mut column: usize) -> String {
 // {
 //   責務: [format_validation_violations: 入力規則違反をstatus表示用の短い文字列へ整形する。]
 //   処理: [先頭3件のrow・column・value・ruleを列挙し、残件数を付ける。]
-//   引数: [violations: documentが返した入力規則違反一覧。]
+//   引数: [violations: documentが返した入力規則違反一覧。 language: 文を出す表示言語。]
 //   戻り値: [String: 最大3件の詳細と残件数を含むmessage。]
 // }
-fn format_validation_violations(violations: &[ValidationViolation]) -> String {
+fn format_validation_violations(violations: &[ValidationViolation], language: Language) -> String {
     let details = violations
         .iter()
         .take(3)
@@ -459,9 +459,13 @@ fn format_validation_violations(violations: &[ValidationViolation]) -> String {
         .join("; ");
     let remaining = violations.len().saturating_sub(3);
     if remaining == 0 {
-        format!("入力規則違反のため適用できません: {details}")
+        tr_args(language, "validation.rejected", &[("details", &details)])
     } else {
-        format!("入力規則違反のため適用できません: {details}; and {remaining} more")
+        tr_args(
+            language,
+            "validation.rejected_more",
+            &[("details", &details), ("remaining", &remaining.to_string())],
+        )
     }
 }
 

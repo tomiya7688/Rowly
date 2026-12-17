@@ -1,7 +1,7 @@
 use eframe::egui;
 
 use crate::{
-    gui::{CalculationCommand, RowlyApp, WorkspaceMode},
+    gui::{CalculationCommand, RowlyApp, WorkspaceMode, tr, tr_args},
     process::{
         CellRange,
         calculation::{
@@ -34,6 +34,7 @@ impl RowlyApp {
                 self.calculation_trigger = CalculationTrigger::DependencyChange;
             }
         }
+        let language = self.language;
         let mut apply_requested = false;
         let mut recalculate_requested = false;
         let mut remove_requested = false;
@@ -44,29 +45,37 @@ impl RowlyApp {
             .and_then(|document| document.cell_ref(expression_target))
             .unwrap_or("");
         ui.group(|ui| {
-            ui.label(format!("Calculation for {selected_range}"));
-            ui.label(format!("CSV raw value ({expression_target}): {raw_csv_value}"));
-            if ui.button("Open raw CSV in Code").clicked() {
+            ui.label(tr_args(
+                language,
+                "calc.title",
+                &[("range", &selected_range.to_string())],
+            ));
+            ui.label(tr_args(
+                language,
+                "calc.raw_value",
+                &[
+                    ("cell", &expression_target.to_string()),
+                    ("value", raw_csv_value),
+                ],
+            ));
+            if ui.button(tr(language, "calc.open_raw")).clicked() {
                 show_raw_csv_requested = true;
             }
             ui.horizontal(|ui| {
-                ui.label("Expression");
+                ui.label(tr(language, "calc.expression"));
                 let expression_response = ui.add(
                     egui::TextEdit::singleline(&mut self.calculation_expression)
                         .hint_text("CellValue(\"A1\") * Integer(2)")
                         .desired_width(300.0),
                 );
-                let (apply_shortcut, recalculate_shortcut, remove_shortcut) =
-                    ui.input(|input| {
-                        let command = input.modifiers.command;
-                        (
-                            command && input.key_pressed(egui::Key::Enter),
-                            input.key_pressed(egui::Key::F9),
-                            command
-                                && input.modifiers.shift
-                                && input.key_pressed(egui::Key::K),
-                        )
-                    });
+                let (apply_shortcut, recalculate_shortcut, remove_shortcut) = ui.input(|input| {
+                    let command = input.modifiers.command;
+                    (
+                        command && input.key_pressed(egui::Key::Enter),
+                        input.key_pressed(egui::Key::F9),
+                        command && input.modifiers.shift && input.key_pressed(egui::Key::K),
+                    )
+                });
                 if expression_response.has_focus() && apply_shortcut {
                     apply_requested = true;
                 }
@@ -83,28 +92,28 @@ impl RowlyApp {
                 }
                 egui::ComboBox::from_id_salt("calculation_trigger")
                     .selected_text(match self.calculation_trigger {
-                        CalculationTrigger::DependencyChange => "Automatic",
-                        CalculationTrigger::Manual => "Manual",
+                        CalculationTrigger::DependencyChange => tr(language, "calc.trigger_auto"),
+                        CalculationTrigger::Manual => tr(language, "calc.trigger_manual"),
                     })
                     .show_ui(ui, |ui| {
                         ui.selectable_value(
                             &mut self.calculation_trigger,
                             CalculationTrigger::DependencyChange,
-                            "Automatic",
+                            tr(language, "calc.trigger_auto"),
                         );
                         ui.selectable_value(
                             &mut self.calculation_trigger,
                             CalculationTrigger::Manual,
-                            "Manual",
+                            tr(language, "calc.trigger_manual"),
                         );
                     });
-                if ui.button("Apply").clicked() {
+                if ui.button(tr(language, "calc.apply")).clicked() {
                     apply_requested = true;
                 }
-                if ui.button("Recalculate").clicked() {
+                if ui.button(tr(language, "calc.recalculate")).clicked() {
                     recalculate_requested = true;
                 }
-                if ui.button("Remove").clicked() {
+                if ui.button(tr(language, "calc.remove")).clicked() {
                     remove_requested = true;
                 }
             });
@@ -114,10 +123,20 @@ impl RowlyApp {
                 .and_then(|binding_id| self.calculation_engine.result(binding_id))
             {
                 ui.label(match &result.status {
-                    CalculationStatus::Evaluated => format!("Result: {}", result.value.as_deref().unwrap_or("")),
-                    CalculationStatus::Pending => "Result: pending".to_owned(),
-                    CalculationStatus::Stale => format!("Result: {} (stale)", result.value.as_deref().unwrap_or("")),
-                    CalculationStatus::Error(error) => format!("Calculation error: {error}"),
+                    CalculationStatus::Evaluated => tr_args(
+                        language,
+                        "calc.result",
+                        &[("value", result.value.as_deref().unwrap_or(""))],
+                    ),
+                    CalculationStatus::Pending => tr(language, "calc.result_pending"),
+                    CalculationStatus::Stale => tr_args(
+                        language,
+                        "calc.result_stale",
+                        &[("value", result.value.as_deref().unwrap_or(""))],
+                    ),
+                    CalculationStatus::Error(error) => {
+                        tr_args(language, "calc.error", &[("error", &error.to_string())])
+                    }
                 });
             }
             let dependencies = binding_id
@@ -132,12 +151,16 @@ impl RowlyApp {
                         .join(", ")
                 });
             if let Some(dependencies) = dependencies {
-                ui.label(format!("Dependencies: {dependencies}"));
+                ui.label(tr_args(
+                    language,
+                    "calc.dependencies",
+                    &[("dependencies", &dependencies)],
+                ));
             }
             if self.project_session.is_none() {
-                ui.weak("CSV単体では計算規則を保存できません。projectを開くとgenerated.rlyへ保存します。");
+                ui.weak(tr(language, "calc.csv_only_note"));
             }
-            ui.weak("Shortcuts: Ctrl+Enter bind · F9 recalculate · Ctrl+Shift+K unbind · Ctrl+Shift+F show editor");
+            ui.weak(tr(language, "calc.shortcuts"));
         });
         if apply_requested {
             self.dispatch_calculation_command(CalculationCommand::Bind);
@@ -153,7 +176,10 @@ impl RowlyApp {
                 self.refresh_code_buffer();
             }
             self.mode = WorkspaceMode::TextEditor;
-            self.status = format!("Codeで {expression_target} のraw CSV値を確認できます");
+            self.status = self.t_args(
+                "calc.status.raw_shown",
+                &[("cell", &expression_target.to_string())],
+            );
         }
     }
 
@@ -173,7 +199,7 @@ impl RowlyApp {
             CalculationCommand::Recalculate => self.recalculate_calculations(),
             CalculationCommand::Show => {
                 self.mode = WorkspaceMode::TableEditor;
-                self.status = "選択cellのCalculation Editorを表示しました".to_owned();
+                self.status = self.t("calc.status.editor_shown");
             }
         }
     }
@@ -187,7 +213,7 @@ impl RowlyApp {
         if let Some(command) = CalculationCommand::from_id(command_id) {
             self.dispatch_calculation_command(command);
         } else {
-            self.status = format!("Unknown command: {command_id}");
+            self.status = self.t_args("calc.status.unknown_command", &[("command", command_id)]);
         }
     }
 
@@ -227,7 +253,7 @@ impl RowlyApp {
     fn recalculate_calculations(&mut self) {
         if let Some(document) = self.document.as_ref() {
             match self.calculation_engine.recalculate_all(document) {
-                Ok(_) => self.status = "計算結果を更新しました".to_owned(),
+                Ok(_) => self.status = tr(self.language, "calc.status.recalculated"),
                 Err(error) => self.status = error.to_string(),
             }
         }
@@ -262,9 +288,17 @@ impl RowlyApp {
             Ok(true) => {
                 self.calculation_engine = staged_engine;
                 self.calculation_bindings_dirty = true;
-                self.status = format!("{selected_range} の計算規則を削除しました");
+                self.status = self.t_args(
+                    "calc.status.removed",
+                    &[("range", &selected_range.to_string())],
+                );
             }
-            Ok(false) => self.status = format!("{selected_range} に計算規則はありません"),
+            Ok(false) => {
+                self.status = self.t_args(
+                    "calc.status.none",
+                    &[("range", &selected_range.to_string())],
+                );
+            }
             Err(error) => self.status = error,
         }
     }
@@ -327,7 +361,7 @@ impl RowlyApp {
             || !program.functions().is_empty()
             || !has_only_expected_binding_statements
         {
-            self.status = "式は単一のCalculation Bindingとして入力してください".to_owned();
+            self.status = self.t("calc.status.single_binding");
             return false;
         }
         let Some(document) = self.document.as_mut() else {
@@ -343,7 +377,13 @@ impl RowlyApp {
                 self.calculation_engine = staged_engine;
                 self.calculation_bindings_dirty = true;
                 match self.calculation_engine.recalculate_all(document) {
-                    Ok(_) => self.status = format!("{selected_range} の計算規則を適用しました"),
+                    Ok(_) => {
+                        self.status = tr_args(
+                            self.language,
+                            "calc.status.applied",
+                            &[("range", &selected_range.to_string())],
+                        );
+                    }
                     Err(error) => self.status = error.to_string(),
                 }
                 true
@@ -373,9 +413,7 @@ impl RowlyApp {
         match result {
             Ok(false) => false,
             Ok(true) => {
-                self.status =
-                    "この計算規則はuser.rlyで管理されています。user.rlyを編集してください。"
-                        .to_owned();
+                self.status = self.t("calc.status.managed_by_user_rly");
                 true
             }
             Err(error) => {

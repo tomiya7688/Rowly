@@ -2,7 +2,7 @@ use eframe::egui;
 
 use crate::process::CellRange;
 
-use super::RowlyApp;
+use super::{RowlyApp, tr, tr_args};
 
 impl RowlyApp {
     // {
@@ -18,7 +18,13 @@ impl RowlyApp {
         let selected_range = CellRange::new(self.selection_anchor, self.selection);
         match document.copy_range_tsv(selected_range) {
             Ok(text) => ctx.copy_text(text),
-            Err(error) => self.status = format!("CSV値をclipboardへコピーできません: {error}"),
+            Err(error) => {
+                self.status = tr_args(
+                    self.language,
+                    "clipboard.copy_failed",
+                    &[("error", &error.to_string())],
+                );
+            }
         }
     }
 
@@ -30,8 +36,10 @@ impl RowlyApp {
     //   副作用: [成功時にCSV値を編集する。未適用のCode編集がある場合は貼り付けを拒否する。]
     // }
     pub(super) fn paste_csv_values(&mut self, text: &str) {
+        // documentの可変借用と衝突しないよう、言語だけ先に取り出す
+        let language = self.language;
         if self.code_buffer_dirty {
-            self.status = "先にText Editorの未適用CSV変更を適用してください".to_owned();
+            self.status = tr(language, "clipboard.apply_code_first");
             return;
         }
         let Some(document) = self.document.as_mut() else {
@@ -40,7 +48,7 @@ impl RowlyApp {
         let changed_cells = match document.paste_tsv_values(self.selection, text) {
             Ok(cells) if !cells.is_empty() => cells,
             Ok(_) => {
-                self.status = "貼り付け値に変更はありません".to_owned();
+                self.status = tr(language, "clipboard.no_change");
                 return;
             }
             Err(error) => {
@@ -54,7 +62,7 @@ impl RowlyApp {
             .calculation_engine
             .recalculate_for_changes(document, changed_cells)
         {
-            Ok(_) => "CSV値を貼り付けました".to_owned(),
+            Ok(_) => tr(language, "clipboard.pasted"),
             Err(error) => error.to_string(),
         };
         self.refresh_code_buffer();

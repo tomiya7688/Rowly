@@ -49,7 +49,7 @@ impl RowlyApp {
                 self.clamp_selection();
             }
             Err(DocumentError::ValidationRejected { violations }) => {
-                self.status = format_validation_violations(&violations);
+                self.status = format_validation_violations(&violations, self.language);
             }
             Err(error) => self.status = error.to_string(),
         }
@@ -122,7 +122,7 @@ impl RowlyApp {
                 true
             }
             Err(DocumentError::ValidationRejected { violations }) => {
-                self.status = format_validation_violations(&violations);
+                self.status = format_validation_violations(&violations, self.language);
                 false
             }
             Err(error) => {

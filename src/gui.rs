@@ -212,15 +212,40 @@ impl RowlyApp {
 
     // {
     //   責務: [set_language: 表示言語を切り替えて利用者の設定へ保存する。]
-    //   処理: [languageを更新し、保存を試みる（失敗しても画面は動かす）。]
+    //   処理: [状態表示を新言語へ翻訳し直したうえでlanguageを更新し、保存を試みる（失敗しても画面は動かす）。]
     //   引数: [self: 表示言語を持つ画面状態。 language: 新しい表示言語。]
     //   戻り値: [(): 無し。]
     //   副作用: [利用者の設定ファイルを更新する。]
     // }
     pub(super) fn set_language(&mut self, language: Language) {
         if self.language != language {
+            self.retranslate_status(self.language, language);
             self.language = language;
             i18n::persist_language(language);
+        }
+    }
+
+    // {
+    //   責務: [retranslate_status: 引数を持たない定型の状態表示を、新しい言語の同じ文へ置き換える。]
+    //   処理: [現在のstatusが旧言語の定型キーの訳文と一致すれば、新言語の訳文へ差し替える。一致しなければ（動的な文面）何もしない。]
+    //   引数: [self: statusを持つ画面状態。 old: 切替前の言語。 new: 切替後の言語。]
+    //   戻り値: [(): 無し。]
+    //   副作用: [statusを更新することがある。設定ファイルは触らない。]
+    // }
+    fn retranslate_status(&mut self, old: Language, new: Language) {
+        // 引数を持たない状態表示のキー一覧
+        const KEYS: [&str; 8] = [
+            "status.open_csv",
+            "file.nothing_to_save",
+            "project.save_before_switch",
+            "calc.status.editor_shown",
+            "calc.status.recalculated",
+            "calc.status.single_binding",
+            "calc.status.managed_by_user_rly",
+            "clipboard.apply_code_first",
+        ];
+        if let Some(key) = KEYS.iter().find(|key| tr(old, key) == self.status) {
+            self.status = tr(new, key);
         }
     }
 
@@ -512,3 +537,27 @@ fn update_selection(
 }
 
 impl RowlyApp {}
+
+#[cfg(test)]
+mod status_language_tests {
+    use super::*;
+
+    // {
+    //   責務: [status_follows_language_switch: 定型の状態表示が言語切替で追従することを確かめる。]
+    //   処理: [旧言語の定型文を置いて再翻訳し、新言語の訳文になるか、動的な文面は変わらないかを確認する。]
+    //   引数: []
+    //   戻り値: [(): 失敗時はpanicする。]
+    // }
+    #[test]
+    fn status_follows_language_switch() {
+        let mut app = RowlyApp {
+            status: tr(Language::Ja, "status.open_csv"),
+            ..RowlyApp::default()
+        };
+        app.retranslate_status(Language::Ja, Language::En);
+        assert_eq!(app.status, tr(Language::En, "status.open_csv"));
+        app.status = "custom message".to_owned();
+        app.retranslate_status(Language::En, Language::Ja);
+        assert_eq!(app.status, "custom message");
+    }
+}

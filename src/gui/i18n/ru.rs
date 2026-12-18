@@ -254,4 +254,16 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "calc.status.managed_by_user_rly",
         "Это правило вычисления управляется в user.rly. Измените user.rly.",
     ),
+    ("error.open_failed", "Не удалось открыть: {error}"),
+    ("error.save_failed", "Не удалось сохранить: {error}"),
+    ("error.paste_failed", "Не удалось вставить: {error}"),
+    (
+        "error.reapply_failed",
+        "Не удалось применить повторно: {error}",
+    ),
+    (
+        "error.refresh_failed",
+        "Не удалось применить внешнее изменение: {error}",
+    ),
+    ("project.session_not_open", "Проект не открыт"),
 ];

@@ -269,4 +269,8 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "command.history.description",
         "작업 기록 목록을 열고 선택한 시점까지 기존 실행 취소로 되돌립니다.",
     ),
+    ("help.doc.reference", "DSL 문법 레퍼런스"),
+    ("help.doc.tutorial", "DSL 튜토리얼"),
+    ("help.doc.bindings", "DSL 변수·상수·재할당"),
+    ("help.doc.standard_library", "DSL 표준 함수"),
 ];

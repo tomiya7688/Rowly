@@ -263,4 +263,8 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "command.history.description",
         "操作履歴の一覧を開き、選んだ時点まで既存のUndoで戻します。",
     ),
+    ("help.doc.reference", "DSL 文法リファレンス"),
+    ("help.doc.tutorial", "DSL チュートリアル"),
+    ("help.doc.bindings", "DSL の変数・定数・再代入"),
+    ("help.doc.standard_library", "DSL 標準関数"),
 ];

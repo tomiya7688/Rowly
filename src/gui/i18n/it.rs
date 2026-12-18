@@ -305,4 +305,11 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "command.history.description",
         "Apre l'elenco della cronologia e torna al punto scelto con l'annullamento esistente.",
     ),
+    ("help.doc.reference", "Riferimento della grammatica DSL"),
+    ("help.doc.tutorial", "Tutorial DSL"),
+    (
+        "help.doc.bindings",
+        "Variabili, costanti e riassegnazione in DSL",
+    ),
+    ("help.doc.standard_library", "Funzioni standard DSL"),
 ];

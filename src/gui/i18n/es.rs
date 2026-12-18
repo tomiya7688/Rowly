@@ -299,4 +299,11 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "command.history.description",
         "Abre la lista del historial y vuelve al punto elegido con el Deshacer existente.",
     ),
+    ("help.doc.reference", "Referencia de gramática DSL"),
+    ("help.doc.tutorial", "Tutorial de DSL"),
+    (
+        "help.doc.bindings",
+        "Variables, constantes y reasignación en DSL",
+    ),
+    ("help.doc.standard_library", "Funciones estándar de DSL"),
 ];

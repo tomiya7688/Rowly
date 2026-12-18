@@ -305,4 +305,11 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "command.history.description",
         "Öffnet die Verlaufsliste und geht mit dem vorhandenen Rückgängig zum gewählten Zeitpunkt zurück.",
     ),
+    ("help.doc.reference", "DSL-Grammatikreferenz"),
+    ("help.doc.tutorial", "DSL-Tutorial"),
+    (
+        "help.doc.bindings",
+        "DSL-Variablen, Konstanten und Neuzuweisung",
+    ),
+    ("help.doc.standard_library", "DSL-Standardfunktionen"),
 ];

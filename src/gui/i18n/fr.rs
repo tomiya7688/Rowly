@@ -299,4 +299,11 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "command.history.description",
         "Ouvre la liste de l'historique et revient au point choisi avec l'annulation existante.",
     ),
+    ("help.doc.reference", "Référence de la grammaire DSL"),
+    ("help.doc.tutorial", "Tutoriel DSL"),
+    (
+        "help.doc.bindings",
+        "Variables, constantes et réaffectation en DSL",
+    ),
+    ("help.doc.standard_library", "Fonctions standard DSL"),
 ];

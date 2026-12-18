@@ -227,4 +227,8 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "command.history.description",
         "開啟操作歷程清單，並透過現有的復原回到所選時間點。",
     ),
+    ("help.doc.reference", "DSL 語法參考"),
+    ("help.doc.tutorial", "DSL 教學"),
+    ("help.doc.bindings", "DSL 的變數、常數與重新指定"),
+    ("help.doc.standard_library", "DSL 標準函式"),
 ];

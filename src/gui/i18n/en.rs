@@ -269,4 +269,11 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "command.history.description",
         "Opens the history list and returns to the chosen point using the existing Undo.",
     ),
+    ("help.doc.reference", "DSL grammar reference"),
+    ("help.doc.tutorial", "DSL tutorial"),
+    (
+        "help.doc.bindings",
+        "DSL variables, constants and reassignment",
+    ),
+    ("help.doc.standard_library", "DSL standard functions"),
 ];

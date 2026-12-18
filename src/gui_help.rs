@@ -31,17 +31,19 @@ impl HelpDocument {
     const PRIMARY: [Self; 2] = [Self::Reference, Self::Tutorial];
 
     // {
-    //   責務: [title: help画面で使う文書表示名を返す。]
-    //   引数: [self: 表示名を求める文書種別。]
-    //   戻り値: [&'static str: 文書の日本語title。]
+    //   責務: [title: help画面で使う文書表示名を現在言語で返す。]
+    //   処理: [文書種別ごとの翻訳キーを選び、カタログから文を引く。]
+    //   引数: [self: 表示名を求める文書種別。 language: 表示言語。]
+    //   戻り値: [String: 翻訳済みの文書title。]
     // }
-    fn title(self) -> &'static str {
-        match self {
-            Self::Reference => "DSL 文法リファレンス",
-            Self::Tutorial => "DSL チュートリアル",
-            Self::Bindings => "DSL の変数・定数・再代入",
-            Self::StandardLibrary => "DSL 標準関数",
-        }
+    fn title(self, language: Language) -> String {
+        let key = match self {
+            Self::Reference => "help.doc.reference",
+            Self::Tutorial => "help.doc.tutorial",
+            Self::Bindings => "help.doc.bindings",
+            Self::StandardLibrary => "help.doc.standard_library",
+        };
+        tr(language, key)
     }
 
     // {
@@ -249,7 +251,10 @@ impl HelpViewer {
                 ui.horizontal_wrapped(|ui| {
                     for document in HelpDocument::PRIMARY {
                         if ui
-                            .selectable_label(current_document == document, document.title())
+                            .selectable_label(
+                                current_document == document,
+                                document.title(language),
+                            )
                             .clicked()
                         {
                             requested_document = Some(document);
@@ -259,7 +264,10 @@ impl HelpViewer {
                 ui.collapsing(tr(language, "help.related_docs"), |ui| {
                     for document in [HelpDocument::Bindings, HelpDocument::StandardLibrary] {
                         if ui
-                            .selectable_label(current_document == document, document.title())
+                            .selectable_label(
+                                current_document == document,
+                                document.title(language),
+                            )
                             .clicked()
                         {
                             requested_document = Some(document);
@@ -323,7 +331,7 @@ impl HelpViewer {
         let mut linked_target = None;
         egui::CentralPanel::default().show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.heading(document.title());
+                ui.heading(document.title(language));
                 ui.separator();
                 ui.label(format!("{} · #{}", document.file_name(), selected_anchor));
             });

@@ -296,4 +296,11 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "command.history.description",
         "Открывает список истории и возвращает к выбранной точке через существующую отмену.",
     ),
+    ("help.doc.reference", "Справочник по грамматике DSL"),
+    ("help.doc.tutorial", "Руководство по DSL"),
+    (
+        "help.doc.bindings",
+        "Переменные, константы и переприсваивание в DSL",
+    ),
+    ("help.doc.standard_library", "Стандартные функции DSL"),
 ];

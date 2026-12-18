@@ -221,4 +221,8 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "command.history.description",
         "打开操作历史列表，并通过现有的撤销返回到所选时间点。",
     ),
+    ("help.doc.reference", "DSL 语法参考"),
+    ("help.doc.tutorial", "DSL 教程"),
+    ("help.doc.bindings", "DSL 的变量、常量与重新赋值"),
+    ("help.doc.standard_library", "DSL 标准函数"),
 ];

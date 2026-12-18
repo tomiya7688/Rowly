@@ -14,9 +14,11 @@ impl RowlyApp {
     //   処理: [menu actionを記録してUI描画後にopen・save・undo・redo・help遷移を呼ぶ。]
     //   引数: [self: 表示状態と操作対象document。 ctx: menu描画先。]
     //   戻り値: [(): menu表示と選択された操作を反映する。],
-    //   補足: [Open・Save・Undo・Redo・Historyの右側にRegistry由来のshortcutとAlt KeyTipsを淡色で表示する。]
+    //   補足: [Open・Save・Undo・Redo・Historyの右側にRegistry由来のshortcutを常に、Alt KeyTipsをAlt押下中だけ淡色で表示する。]
     // }
     pub(super) fn show_menu(&mut self, ctx: &egui::Context) {
+        // Alt押下中だけAlt KeyTipsを表示する（Excelと同じ。入力イベントで再描画される）
+        let alt_held = ctx.input(|i| i.modifiers.alt);
         let mut open_requested = false;
         let mut save_requested = false;
         let mut calculation_apply_requested = false;
@@ -31,7 +33,7 @@ impl RowlyApp {
                     if ui
                         .add(
                             egui::Button::new(self.t("menu.file.open"))
-                                .shortcut_text(core_key_hint(CoreCommand::Open)),
+                                .shortcut_text(core_key_hint(CoreCommand::Open, alt_held)),
                         )
                         .clicked()
                     {
@@ -41,7 +43,7 @@ impl RowlyApp {
                     if ui
                         .add(
                             egui::Button::new(self.t("menu.file.save"))
-                                .shortcut_text(core_key_hint(CoreCommand::Save)),
+                                .shortcut_text(core_key_hint(CoreCommand::Save, alt_held)),
                         )
                         .clicked()
                     {
@@ -56,7 +58,7 @@ impl RowlyApp {
                         .add_enabled(
                             can_undo,
                             egui::Button::new(self.t("menu.edit.undo"))
-                                .shortcut_text(core_key_hint(CoreCommand::Undo)),
+                                .shortcut_text(core_key_hint(CoreCommand::Undo, alt_held)),
                         )
                         .clicked()
                     {
@@ -67,7 +69,7 @@ impl RowlyApp {
                         .add_enabled(
                             can_redo,
                             egui::Button::new(self.t("menu.edit.redo"))
-                                .shortcut_text(core_key_hint(CoreCommand::Redo)),
+                                .shortcut_text(core_key_hint(CoreCommand::Redo, alt_held)),
                         )
                         .clicked()
                     {
@@ -79,7 +81,7 @@ impl RowlyApp {
                         .add_enabled(
                             self.document.is_some(),
                             egui::Button::new(self.t("menu.edit.history"))
-                                .shortcut_text(core_key_hint(CoreCommand::History)),
+                                .shortcut_text(core_key_hint(CoreCommand::History, alt_held)),
                         )
                         .clicked()
                     {
@@ -217,6 +219,8 @@ impl RowlyApp {
         let table_editor_label = self.t("toolbar.table_editor");
         let text_editor_label = self.t("toolbar.text_editor");
         let viewer_label = self.t("toolbar.viewer");
+        // Alt押下中だけAlt KeyTipsを表示する（Excelと同じ。入力イベントで再描画される）
+        let alt_held = ctx.input(|i| i.modifiers.alt);
         egui::TopBottomPanel::top("toolbar").show(ctx, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.label(self.t("toolbar.path_label"));
@@ -252,7 +256,7 @@ impl RowlyApp {
                 if ui
                     .add(
                         egui::Button::new(self.t("toolbar.open"))
-                            .shortcut_text(core_key_hint(CoreCommand::Open)),
+                            .shortcut_text(core_key_hint(CoreCommand::Open, alt_held)),
                     )
                     .clicked()
                 {
@@ -263,7 +267,7 @@ impl RowlyApp {
                         self.document.is_some()
                             && !(self.mode == WorkspaceMode::TextEditor && self.code_buffer_dirty),
                         egui::Button::new(self.t("toolbar.save"))
-                            .shortcut_text(core_key_hint(CoreCommand::Save)),
+                            .shortcut_text(core_key_hint(CoreCommand::Save, alt_held)),
                     )
                     .clicked()
                 {
@@ -285,7 +289,7 @@ impl RowlyApp {
                     .add_enabled(
                         can_undo,
                         egui::Button::new(self.t("toolbar.undo"))
-                            .shortcut_text(core_key_hint(CoreCommand::Undo)),
+                            .shortcut_text(core_key_hint(CoreCommand::Undo, alt_held)),
                     )
                     .clicked()
                 {
@@ -295,7 +299,7 @@ impl RowlyApp {
                     .add_enabled(
                         can_redo,
                         egui::Button::new(self.t("toolbar.redo"))
-                            .shortcut_text(core_key_hint(CoreCommand::Redo)),
+                            .shortcut_text(core_key_hint(CoreCommand::Redo, alt_held)),
                     )
                     .clicked()
                 {

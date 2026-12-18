@@ -116,3 +116,77 @@ pub fn core_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
         },
     ]
 }
+
+// {
+//   責務: [format_shortcut_label: 登録済みshortcutを言語に依存しないkey表記へ整形する。],
+//   処理: [修飾keyをCtrl(macOSはCmd)・Alt・Shiftの順に並べ、押下key名を'+'で連結する。],
+//   引数: [shortcut: 表示対象のshortcut。],
+//   戻り値: [String: 例としてCtrl+S。]
+// }
+fn format_shortcut_label(shortcut: &KeyboardShortcut) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    if shortcut.modifiers.command || shortcut.modifiers.ctrl {
+        parts.push(if cfg!(target_os = "macos") {
+            "Cmd"
+        } else {
+            "Ctrl"
+        });
+    }
+    if shortcut.modifiers.alt {
+        parts.push("Alt");
+    }
+    if shortcut.modifiers.shift {
+        parts.push("Shift");
+    }
+    parts.push(shortcut.logical_key.name());
+    parts.join("+")
+}
+
+// {
+//   責務: [format_key_hint: shortcutとAlt KeyTipsをmenuの右側へ出す1行の表記にする。],
+//   処理: [先頭shortcutとKeyTips経路を二つの空白で区切って連結する。どちらも無ければ空文字を返す。],
+//   引数: [shortcuts: 登録済みshortcut。 keytips_path: Alt階層。],
+//   戻り値: [String: 例としてCtrl+S  Alt, F, S。表示対象が無ければ空文字。],
+//   補足: [key表記は翻訳しない。別名shortcutは先頭だけを表示する。]
+// }
+pub fn format_key_hint(shortcuts: &[KeyboardShortcut], keytips_path: &[&str]) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(shortcut) = shortcuts.first() {
+        parts.push(format_shortcut_label(shortcut));
+    }
+    if !keytips_path.is_empty() {
+        parts.push(format!("Alt, {}", keytips_path.join(", ")));
+    }
+    parts.join("  ")
+}
+
+// {
+//   責務: [core_key_hint: 基本GUI操作の表示用key案内をRegistry定義から取り出す。],
+//   処理: [core_command_definitions()から同じ操作を探し、format_key_hintへ渡す。],
+//   引数: [command: 対象操作。],
+//   戻り値: [String: key案内。定義が無ければ空文字。]
+// }
+pub fn core_key_hint(command: CoreCommand) -> String {
+    core_command_definitions()
+        .iter()
+        .find(|definition| definition.action == command)
+        .map(|definition| format_key_hint(&definition.shortcuts, definition.keytips_path))
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod key_hint_tests {
+    use super::*;
+
+    #[test]
+    fn formats_shortcut_and_keytips() {
+        let hint = core_key_hint(CoreCommand::Save);
+        assert!(hint.ends_with("S  Alt, F, S"), "{hint}");
+    }
+
+    #[test]
+    fn omits_missing_shortcut() {
+        assert_eq!(core_key_hint(CoreCommand::History), "Alt, E, H");
+        assert_eq!(format_key_hint(&[], &[]), "");
+    }
+}

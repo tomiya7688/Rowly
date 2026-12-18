@@ -200,17 +200,21 @@ fn format_shortcut_label(shortcut: &KeyboardShortcut) -> String {
 
 // {
 //   責務: [format_key_hint: shortcutとAlt KeyTipsをmenuの右側へ出す1行の表記にする。],
-//   処理: [先頭shortcutとKeyTips経路を二つの空白で区切って連結する。どちらも無ければ空文字を返す。],
-//   引数: [shortcuts: 登録済みshortcut。 keytips_path: Alt階層。],
-//   戻り値: [String: 例としてCtrl+S  Alt, F, S。表示対象が無ければ空文字。],
+//   処理: [先頭shortcutは常に出す。KeyTips経路はshow_keytipsが真の時だけ二つの空白で区切って連結する。],
+//   引数: [shortcuts: 登録済みshortcut。 keytips_path: Alt階層。 show_keytips: Altキー押下中か。],
+//   戻り値: [String: 例としてCtrl+S（Alt押下中はCtrl+S  Alt, F, S）。表示対象が無ければ空文字。],
 //   補足: [key表記は翻訳しない。別名shortcutは先頭だけを表示する。]
 // }
-pub fn format_key_hint(shortcuts: &[KeyboardShortcut], keytips_path: &[&str]) -> String {
+pub fn format_key_hint(
+    shortcuts: &[KeyboardShortcut],
+    keytips_path: &[&str],
+    show_keytips: bool,
+) -> String {
     let mut parts: Vec<String> = Vec::new();
     if let Some(shortcut) = shortcuts.first() {
         parts.push(format_shortcut_label(shortcut));
     }
-    if !keytips_path.is_empty() {
+    if show_keytips && !keytips_path.is_empty() {
         parts.push(format!("Alt, {}", keytips_path.join(", ")));
     }
     parts.join("  ")
@@ -219,14 +223,16 @@ pub fn format_key_hint(shortcuts: &[KeyboardShortcut], keytips_path: &[&str]) ->
 // {
 //   責務: [core_key_hint: 基本GUI操作の表示用key案内をRegistry定義から取り出す。],
 //   処理: [core_command_definitions()から同じ操作を探し、format_key_hintへ渡す。],
-//   引数: [command: 対象操作。],
+//   引数: [command: 対象操作。 show_keytips: Altキー押下中ならAlt KeyTipsも含める。],
 //   戻り値: [String: key案内。定義が無ければ空文字。]
 // }
-pub fn core_key_hint(command: CoreCommand) -> String {
+pub fn core_key_hint(command: CoreCommand, show_keytips: bool) -> String {
     core_command_definitions()
         .iter()
         .find(|definition| definition.action == command)
-        .map(|definition| format_key_hint(&definition.shortcuts, definition.keytips_path))
+        .map(|definition| {
+            format_key_hint(&definition.shortcuts, definition.keytips_path, show_keytips)
+        })
         .unwrap_or_default()
 }
 
@@ -235,8 +241,14 @@ mod key_hint_tests {
     use super::*;
 
     #[test]
-    fn formats_shortcut_and_keytips() {
-        let hint = core_key_hint(CoreCommand::Save);
+    fn shows_only_shortcut_without_alt() {
+        let hint = core_key_hint(CoreCommand::Save, false);
+        assert!(hint.ends_with('S') && !hint.contains("Alt"), "{hint}");
+    }
+
+    #[test]
+    fn formats_shortcut_and_keytips_with_alt() {
+        let hint = core_key_hint(CoreCommand::Save, true);
         assert!(hint.ends_with("S  Alt, F, S"), "{hint}");
     }
 
@@ -251,7 +263,8 @@ mod key_hint_tests {
 
     #[test]
     fn omits_missing_shortcut() {
-        assert_eq!(core_key_hint(CoreCommand::History), "Alt, E, H");
-        assert_eq!(format_key_hint(&[], &[]), "");
+        assert_eq!(core_key_hint(CoreCommand::History, true), "Alt, E, H");
+        assert_eq!(core_key_hint(CoreCommand::History, false), "");
+        assert_eq!(format_key_hint(&[], &[], true), "");
     }
 }

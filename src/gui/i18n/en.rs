@@ -236,4 +236,37 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Could not apply the external change: {error}",
     ),
     ("project.session_not_open", "The project is not open"),
+    ("help.title", "Documentation"),
+    ("help.related_docs", "Related DSL documents"),
+    ("help.filter_label", "Filter headings"),
+    ("help.filter_hint", "Heading name or anchor"),
+    ("help.back_to_worksheet", "Back to worksheet"),
+    ("calc.status.pending", "(pending)"),
+    ("command.category.file", "File"),
+    ("command.category.edit", "Edit"),
+    ("command.open.name", "Open CSV"),
+    (
+        "command.open.description",
+        "Opens the CSV given in the path field.",
+    ),
+    ("command.save.name", "Save CSV"),
+    (
+        "command.save.description",
+        "Saves the open CSV. Disabled while there are unapplied CSV text changes.",
+    ),
+    ("command.undo.name", "Undo CSV edit"),
+    (
+        "command.undo.description",
+        "Reverts the most recent edit to the CSV.",
+    ),
+    ("command.redo.name", "Redo CSV edit"),
+    (
+        "command.redo.description",
+        "Reapplies a CSV edit that was undone.",
+    ),
+    ("command.history.name", "Open history"),
+    (
+        "command.history.description",
+        "Opens the history list and returns to the chosen point using the existing Undo.",
+    ),
 ];

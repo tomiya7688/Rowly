@@ -5,7 +5,9 @@ mod core;
 mod registry;
 
 pub use context::{CommandContext, CommandFocus, CommandMode, CommandScope};
-pub use core::{CoreCommand, core_command_definitions, core_key_hint};
+pub use core::{
+    CoreCommand, CoreCommandText, core_command_definitions, core_command_text, core_key_hint,
+};
 pub use registry::{
     CommandDefinition, CommandDispatchError, CommandRegistry, CommandRegistryError,
 };

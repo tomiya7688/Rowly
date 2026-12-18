@@ -266,4 +266,37 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Não foi possível aplicar a alteração externa: {error}",
     ),
     ("project.session_not_open", "O projeto não está aberto"),
+    ("help.title", "Documentação"),
+    ("help.related_docs", "Documentos DSL relacionados"),
+    ("help.filter_label", "Filtrar títulos"),
+    ("help.filter_hint", "Nome do título ou âncora"),
+    ("help.back_to_worksheet", "Voltar à planilha"),
+    ("calc.status.pending", "(pendente)"),
+    ("command.category.file", "Arquivo"),
+    ("command.category.edit", "Editar"),
+    ("command.open.name", "Abrir CSV"),
+    (
+        "command.open.description",
+        "Abre o CSV indicado no campo de caminho.",
+    ),
+    ("command.save.name", "Salvar CSV"),
+    (
+        "command.save.description",
+        "Salva o CSV aberto. Fica desativado enquanto houver alterações de texto CSV não aplicadas.",
+    ),
+    ("command.undo.name", "Desfazer edição do CSV"),
+    (
+        "command.undo.description",
+        "Reverte a última edição do CSV.",
+    ),
+    ("command.redo.name", "Refazer edição do CSV"),
+    (
+        "command.redo.description",
+        "Reaplica uma edição do CSV que foi desfeita.",
+    ),
+    ("command.history.name", "Abrir histórico"),
+    (
+        "command.history.description",
+        "Abre a lista do histórico e volta ao ponto escolhido com o Desfazer existente.",
+    ),
 ];

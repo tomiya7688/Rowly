@@ -230,4 +230,37 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "外部変更を反映できませんでした: {error}",
     ),
     ("project.session_not_open", "projectが開かれていません"),
+    ("help.title", "ドキュメント"),
+    ("help.related_docs", "関連するDSL文書"),
+    ("help.filter_label", "見出しを絞り込む"),
+    ("help.filter_hint", "見出し名またはanchor"),
+    ("help.back_to_worksheet", "ワークシートへ戻る"),
+    ("calc.status.pending", "(計算待ち)"),
+    ("command.category.file", "ファイル"),
+    ("command.category.edit", "編集"),
+    ("command.open.name", "CSVを開く"),
+    (
+        "command.open.description",
+        "path欄に指定したCSVを開きます。",
+    ),
+    ("command.save.name", "CSVを保存"),
+    (
+        "command.save.description",
+        "開いているCSVを保存します。未適用のCSV text変更がある場合は無効です。",
+    ),
+    ("command.undo.name", "CSV編集を元に戻す"),
+    (
+        "command.undo.description",
+        "CSVに対する直前の編集を取り消します。",
+    ),
+    ("command.redo.name", "CSV編集をやり直す"),
+    (
+        "command.redo.description",
+        "取り消したCSV編集を再適用します。",
+    ),
+    ("command.history.name", "操作履歴を開く"),
+    (
+        "command.history.description",
+        "操作履歴の一覧を開き、選んだ時点まで既存のUndoで戻します。",
+    ),
 ];

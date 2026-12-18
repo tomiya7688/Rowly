@@ -227,4 +227,13 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "calc.status.managed_by_user_rly",
         "이 계산 규칙은 user.rly에서 관리됩니다. user.rly를 편집하세요.",
     ),
+    ("error.open_failed", "열 수 없습니다: {error}"),
+    ("error.save_failed", "저장할 수 없습니다: {error}"),
+    ("error.paste_failed", "붙여넣을 수 없습니다: {error}"),
+    ("error.reapply_failed", "다시 적용할 수 없습니다: {error}"),
+    (
+        "error.refresh_failed",
+        "외부 변경을 적용할 수 없습니다: {error}",
+    ),
+    ("project.session_not_open", "프로젝트가 열려 있지 않습니다"),
 ];

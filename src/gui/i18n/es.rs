@@ -254,4 +254,16 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "calc.status.managed_by_user_rly",
         "Esta regla de cálculo se gestiona en user.rly. Edite user.rly.",
     ),
+    ("error.open_failed", "No se pudo abrir: {error}"),
+    ("error.save_failed", "No se pudo guardar: {error}"),
+    ("error.paste_failed", "No se pudo pegar: {error}"),
+    (
+        "error.reapply_failed",
+        "No se pudo volver a aplicar: {error}",
+    ),
+    (
+        "error.refresh_failed",
+        "No se pudo aplicar el cambio externo: {error}",
+    ),
+    ("project.session_not_open", "El proyecto no está abierto"),
 ];

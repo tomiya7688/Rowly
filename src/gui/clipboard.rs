@@ -52,7 +52,11 @@ impl RowlyApp {
                 return;
             }
             Err(error) => {
-                self.status = error.to_string();
+                self.status = tr_args(
+                    language,
+                    "error.paste_failed",
+                    &[("error", &error.to_string())],
+                );
                 return;
             }
         };
@@ -63,7 +67,11 @@ impl RowlyApp {
             .recalculate_for_changes(document, changed_cells)
         {
             Ok(_) => tr(language, "clipboard.pasted"),
-            Err(error) => error.to_string(),
+            Err(error) => tr_args(
+                language,
+                "error.paste_failed",
+                &[("error", &error.to_string())],
+            ),
         };
         self.refresh_code_buffer();
     }

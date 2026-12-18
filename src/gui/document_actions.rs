@@ -5,7 +5,7 @@ use crate::process::calculation::CalculationEngine;
 
 use crate::project::SourceKind;
 
-use super::{CellRef, CsvDocument, CsvFileWatcher, ProjectSession, RowlyApp, tr};
+use super::{CellRef, CsvDocument, CsvFileWatcher, ProjectSession, RowlyApp, tr, tr_args};
 
 impl RowlyApp {
     // {
@@ -28,7 +28,11 @@ impl RowlyApp {
                 let code_buffer = match document.csv_text() {
                     Ok(text) => text,
                     Err(error) => {
-                        self.status = error.to_string();
+                        self.status = tr_args(
+                            self.language,
+                            "error.open_failed",
+                            &[("error", &error.to_string())],
+                        );
                         return;
                     }
                 };
@@ -61,7 +65,13 @@ impl RowlyApp {
                 self.editing = false;
                 self.validation_candidates_open = false;
             }
-            Err(error) => self.status = error.to_string(),
+            Err(error) => {
+                self.status = tr_args(
+                    self.language,
+                    "error.open_failed",
+                    &[("error", &error.to_string())],
+                )
+            }
         }
     }
 
@@ -74,7 +84,13 @@ impl RowlyApp {
     fn open_project(&mut self, path: PathBuf, ctx: &egui::Context) {
         let language = self.language;
         let result = (|| {
-            let session = ProjectSession::open(&path).map_err(|error| error.to_string())?;
+            let session = ProjectSession::open(&path).map_err(|error| {
+                tr_args(
+                    language,
+                    "error.open_failed",
+                    &[("error", &error.to_string())],
+                )
+            })?;
             let source = session
                 .project()
                 .sources
@@ -84,7 +100,13 @@ impl RowlyApp {
             let source_id = source.id.clone();
             let (document, calculation_engine) = session
                 .open_source_with_calculations(&source_id)
-                .map_err(|error| error.to_string())?;
+                .map_err(|error| {
+                    tr_args(
+                        language,
+                        "error.open_failed",
+                        &[("error", &error.to_string())],
+                    )
+                })?;
             Ok::<_, String>((session, source_id, document, calculation_engine))
         })();
         match result {
@@ -92,7 +114,11 @@ impl RowlyApp {
                 let code_buffer = match document.csv_text() {
                     Ok(text) => text,
                     Err(error) => {
-                        self.status = error.to_string();
+                        self.status = tr_args(
+                            self.language,
+                            "error.open_failed",
+                            &[("error", &error.to_string())],
+                        );
                         return;
                     }
                 };
@@ -138,7 +164,11 @@ impl RowlyApp {
             return;
         };
         if let Err(error) = document.save() {
-            self.status = error.to_string();
+            self.status = tr_args(
+                self.language,
+                "error.save_failed",
+                &[("error", &error.to_string())],
+            );
             return;
         }
         let saved_path = document.path().display().to_string();
@@ -167,12 +197,20 @@ impl RowlyApp {
                     true
                 }
                 Err(error) => {
-                    self.status = error.to_string();
+                    self.status = tr_args(
+                        self.language,
+                        "error.save_failed",
+                        &[("error", &error.to_string())],
+                    );
                     false
                 }
             },
             Err(error) => {
-                self.status = error.to_string();
+                self.status = tr_args(
+                    self.language,
+                    "error.save_failed",
+                    &[("error", &error.to_string())],
+                );
                 false
             }
         }
@@ -198,14 +236,21 @@ impl RowlyApp {
             self.project_source_id = previous_source_id.map(str::to_owned);
             return;
         }
+        let language = self.language;
         let opened = self
             .project_session
             .as_ref()
-            .ok_or_else(|| "project session is not open".to_owned())
+            .ok_or_else(|| tr(language, "project.session_not_open"))
             .and_then(|session| {
                 session
                     .open_source_with_calculations(source_id)
-                    .map_err(|error| error.to_string())
+                    .map_err(|error| {
+                        tr_args(
+                            language,
+                            "error.open_failed",
+                            &[("error", &error.to_string())],
+                        )
+                    })
             });
         match opened {
             Ok((document, calculation_engine)) => match document.csv_text() {
@@ -229,7 +274,11 @@ impl RowlyApp {
                     self.status = self.t_args("project.source_opened", &[("source", source_id)]);
                 }
                 Err(error) => {
-                    self.status = error.to_string();
+                    self.status = tr_args(
+                        self.language,
+                        "error.open_failed",
+                        &[("error", &error.to_string())],
+                    );
                     self.project_source_id = previous_source_id.map(str::to_owned);
                 }
             },

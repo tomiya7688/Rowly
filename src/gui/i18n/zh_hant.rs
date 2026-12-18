@@ -197,4 +197,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "calc.status.managed_by_user_rly",
         "此計算規則由 user.rly 管理。請編輯 user.rly。",
     ),
+    ("error.open_failed", "無法開啟: {error}"),
+    ("error.save_failed", "無法儲存: {error}"),
+    ("error.paste_failed", "無法貼上: {error}"),
+    ("error.reapply_failed", "無法重新套用: {error}"),
+    ("error.refresh_failed", "無法套用外部變更: {error}"),
+    ("project.session_not_open", "專案未開啟"),
 ];

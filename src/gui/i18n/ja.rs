@@ -221,4 +221,13 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "calc.status.managed_by_user_rly",
         "この計算規則はuser.rlyで管理されています。user.rlyを編集してください。",
     ),
+    ("error.open_failed", "開けませんでした: {error}"),
+    ("error.save_failed", "保存できませんでした: {error}"),
+    ("error.paste_failed", "貼り付けできませんでした: {error}"),
+    ("error.reapply_failed", "再適用できませんでした: {error}"),
+    (
+        "error.refresh_failed",
+        "外部変更を反映できませんでした: {error}",
+    ),
+    ("project.session_not_open", "projectが開かれていません"),
 ];

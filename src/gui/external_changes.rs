@@ -124,7 +124,11 @@ impl RowlyApp {
                         "conflict.table_reapplied",
                         &[("count", &count.to_string())],
                     ),
-                    Err(error) => error.to_string(),
+                    Err(error) => tr_args(
+                        language,
+                        "error.reapply_failed",
+                        &[("error", &error.to_string())],
+                    ),
                 }
             } else {
                 match document.reapply_local_cell_conflicts(draft_index) {
@@ -133,7 +137,11 @@ impl RowlyApp {
                         "conflict.cells_reapplied",
                         &[("count", &count.to_string())],
                     ),
-                    Err(error) => error.to_string(),
+                    Err(error) => tr_args(
+                        language,
+                        "error.reapply_failed",
+                        &[("error", &error.to_string())],
+                    ),
                 }
             };
         }
@@ -190,7 +198,11 @@ impl RowlyApp {
                 || self.status.clone(),
                 |error| tr_args(language, "external.watch_stopped", &[("error", error)]),
             ),
-            Some(Err(error)) => error.to_string(),
+            Some(Err(error)) => tr_args(
+                language,
+                "error.refresh_failed",
+                &[("error", &error.to_string())],
+            ),
             None => return,
         };
         if let Some(error) = watcher_error {

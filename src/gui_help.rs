@@ -1,5 +1,7 @@
 use eframe::egui;
 
+use super::{Language, tr};
+
 /// {
 ///   責務: [HelpDocument: viewerで表示できる文書の種類を識別し、対応する見出し・file・sourceを返す。]
 ///   選択肢: [Reference: DSL文法。 Tutorial: DSL手順。 Bindings: 変数・定数規則。 StandardLibrary: 標準関数。]
@@ -29,17 +31,19 @@ impl HelpDocument {
     const PRIMARY: [Self; 2] = [Self::Reference, Self::Tutorial];
 
     // {
-    //   責務: [title: help画面で使う文書表示名を返す。]
-    //   引数: [self: 表示名を求める文書種別。]
-    //   戻り値: [&'static str: 文書の日本語title。]
+    //   責務: [title: help画面で使う文書表示名を現在言語で返す。]
+    //   処理: [文書種別ごとの翻訳キーを選び、カタログから文を引く。]
+    //   引数: [self: 表示名を求める文書種別。 language: 表示言語。]
+    //   戻り値: [String: 翻訳済みの文書title。]
     // }
-    fn title(self) -> &'static str {
-        match self {
-            Self::Reference => "DSL 文法リファレンス",
-            Self::Tutorial => "DSL チュートリアル",
-            Self::Bindings => "DSL の変数・定数・再代入",
-            Self::StandardLibrary => "DSL 標準関数",
-        }
+    fn title(self, language: Language) -> String {
+        let key = match self {
+            Self::Reference => "help.doc.reference",
+            Self::Tutorial => "help.doc.tutorial",
+            Self::Bindings => "help.doc.bindings",
+            Self::StandardLibrary => "help.doc.standard_library",
+        };
+        tr(language, key)
     }
 
     // {
@@ -222,11 +226,11 @@ impl HelpViewer {
     /// {
     ///   責務: [show: help navigationと選択文書のMarkdown内容をeguiへ描画する。]
     ///   処理: [document・見出しfilter・anchorを編集可能にし、navigation・section scroll・内部link移動を処理する。]
-    ///   引数: [self: 文書・selection・filter・scroll stateを保持するviewer。 ctx: 表示用egui context。]
+    ///   引数: [self: 文書・selection・filter・scroll stateを保持するviewer。 ctx: 表示用egui context。 language: 固定文言の表示言語。]
     ///   戻り値: [bool: worksheetへ戻る操作が選択された場合true。]
     ///   副作用: [navigation選択と内部link操作に応じてviewer stateを更新する。]
     /// }
-    pub fn show(&mut self, ctx: &egui::Context) -> bool {
+    pub fn show(&mut self, ctx: &egui::Context, language: Language) -> bool {
         let mut close_requested = false;
         let mut requested_document = None;
         let mut requested_anchor = None;
@@ -243,21 +247,27 @@ impl HelpViewer {
         egui::SidePanel::left("help_navigation")
             .default_width(265.0)
             .show(ctx, |ui| {
-                ui.heading("Documentation");
+                ui.heading(tr(language, "help.title"));
                 ui.horizontal_wrapped(|ui| {
                     for document in HelpDocument::PRIMARY {
                         if ui
-                            .selectable_label(current_document == document, document.title())
+                            .selectable_label(
+                                current_document == document,
+                                document.title(language),
+                            )
                             .clicked()
                         {
                             requested_document = Some(document);
                         }
                     }
                 });
-                ui.collapsing("関連するDSL文書", |ui| {
+                ui.collapsing(tr(language, "help.related_docs"), |ui| {
                     for document in [HelpDocument::Bindings, HelpDocument::StandardLibrary] {
                         if ui
-                            .selectable_label(current_document == document, document.title())
+                            .selectable_label(
+                                current_document == document,
+                                document.title(language),
+                            )
                             .clicked()
                         {
                             requested_document = Some(document);
@@ -265,10 +275,10 @@ impl HelpViewer {
                     }
                 });
                 ui.separator();
-                ui.label("見出しを絞り込む");
+                ui.label(tr(language, "help.filter_label"));
                 ui.add(
                     egui::TextEdit::singleline(&mut filter)
-                        .hint_text("見出し名またはanchor")
+                        .hint_text(tr(language, "help.filter_hint"))
                         .desired_width(f32::INFINITY),
                 );
                 ui.separator();
@@ -295,7 +305,7 @@ impl HelpViewer {
                         }
                     });
                 ui.separator();
-                if ui.button("ワークシートへ戻る").clicked() {
+                if ui.button(tr(language, "help.back_to_worksheet")).clicked() {
                     close_requested = true;
                 }
             });
@@ -321,7 +331,7 @@ impl HelpViewer {
         let mut linked_target = None;
         egui::CentralPanel::default().show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.heading(document.title());
+                ui.heading(document.title(language));
                 ui.separator();
                 ui.label(format!("{} · #{}", document.file_name(), selected_anchor));
             });

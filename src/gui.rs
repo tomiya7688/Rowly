@@ -257,7 +257,7 @@ impl RowlyApp {
     // }
     fn show_workspace(&mut self, ctx: &egui::Context) {
         if self.mode == WorkspaceMode::Help {
-            if self.help.show(ctx) {
+            if self.help.show(ctx, self.language) {
                 self.mode = self.help_return_mode;
             }
             return;
@@ -374,7 +374,7 @@ impl RowlyApp {
                                         );
                                     }
                                     CalculationStatus::Pending => {
-                                        ui.weak("(pending)");
+                                        ui.weak(self.t("calc.status.pending"));
                                     }
                                 }
                             } else {

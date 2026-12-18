@@ -1,5 +1,7 @@
 use eframe::egui::{Key, KeyboardShortcut, Modifiers};
 
+use crate::gui::{Language, tr};
+
 use super::{CommandDefinition, CommandFocus, CommandMode, CommandScope};
 
 // {
@@ -118,6 +120,60 @@ pub fn core_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
 }
 
 // {
+//   責務: [CoreCommandText: 基本GUI操作の翻訳済み表示名・説明・分類を束ねる。],
+//   フィールド: [name: 表示名。 description: 説明。 category: 分類名。],
+//   補足: [表示専用。識別と照合にはCoreCommand::idを使う。]
+// }
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CoreCommandText {
+    pub name: String,
+    pub description: String,
+    pub category: String,
+}
+
+// {
+//   責務: [core_command_text: 基本GUI操作の表示名・説明・分類を現在言語で取り出す。],
+//   処理: [操作ごとの翻訳キーを選び、カタログから文を引く。],
+//   引数: [language: 表示言語。 command: 対象操作。],
+//   戻り値: [CoreCommandText: 翻訳済みの表示用text。],
+//   補足: [Registry定義のname/description/categoryは検証用の日本語既定値として残し、ID・shortcut・KeyTipsは変えない。]
+// }
+pub fn core_command_text(language: Language, command: CoreCommand) -> CoreCommandText {
+    let (name, description, category) = match command {
+        CoreCommand::Open => (
+            "command.open.name",
+            "command.open.description",
+            "command.category.file",
+        ),
+        CoreCommand::Save => (
+            "command.save.name",
+            "command.save.description",
+            "command.category.file",
+        ),
+        CoreCommand::Undo => (
+            "command.undo.name",
+            "command.undo.description",
+            "command.category.edit",
+        ),
+        CoreCommand::Redo => (
+            "command.redo.name",
+            "command.redo.description",
+            "command.category.edit",
+        ),
+        CoreCommand::History => (
+            "command.history.name",
+            "command.history.description",
+            "command.category.edit",
+        ),
+    };
+    CoreCommandText {
+        name: tr(language, name),
+        description: tr(language, description),
+        category: tr(language, category),
+    }
+}
+
+// {
 //   責務: [format_shortcut_label: 登録済みshortcutを言語に依存しないkey表記へ整形する。],
 //   処理: [修飾keyをCtrl(macOSはCmd)・Alt・Shiftの順に並べ、押下key名を'+'で連結する。],
 //   引数: [shortcut: 表示対象のshortcut。],
@@ -182,6 +238,15 @@ mod key_hint_tests {
     fn formats_shortcut_and_keytips() {
         let hint = core_key_hint(CoreCommand::Save);
         assert!(hint.ends_with("S  Alt, F, S"), "{hint}");
+    }
+
+    #[test]
+    fn command_text_follows_language() {
+        let ja = core_command_text(Language::Ja, CoreCommand::Open);
+        let en = core_command_text(Language::En, CoreCommand::Open);
+        assert_eq!(ja.name, "CSVを開く");
+        assert_ne!(ja.name, en.name);
+        assert_eq!(ja.category, "ファイル");
     }
 
     #[test]

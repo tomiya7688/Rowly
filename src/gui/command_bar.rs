@@ -1,5 +1,6 @@
 use eframe::egui;
 
+use crate::gui_commands::{CoreCommand, core_key_hint};
 use crate::project::SourceKind;
 
 use super::{
@@ -12,7 +13,8 @@ impl RowlyApp {
     //   責務: [show_menu: file・edit・help menuを描画し、選択操作を実行する。]
     //   処理: [menu actionを記録してUI描画後にopen・save・undo・redo・help遷移を呼ぶ。]
     //   引数: [self: 表示状態と操作対象document。 ctx: menu描画先。]
-    //   戻り値: [(): menu表示と選択された操作を反映する。]
+    //   戻り値: [(): menu表示と選択された操作を反映する。],
+    //   補足: [Open・Save・Undo・Redo・Historyの右側にRegistry由来のshortcutとAlt KeyTipsを淡色で表示する。]
     // }
     pub(super) fn show_menu(&mut self, ctx: &egui::Context) {
         let mut open_requested = false;
@@ -26,11 +28,23 @@ impl RowlyApp {
         egui::TopBottomPanel::top("menu_bar").show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.menu_button(self.t("menu.file"), |ui| {
-                    if ui.button(self.t("menu.file.open")).clicked() {
+                    if ui
+                        .add(
+                            egui::Button::new(self.t("menu.file.open"))
+                                .shortcut_text(core_key_hint(CoreCommand::Open)),
+                        )
+                        .clicked()
+                    {
                         open_requested = true;
                         ui.close_menu();
                     }
-                    if ui.button(self.t("menu.file.save")).clicked() {
+                    if ui
+                        .add(
+                            egui::Button::new(self.t("menu.file.save"))
+                                .shortcut_text(core_key_hint(CoreCommand::Save)),
+                        )
+                        .clicked()
+                    {
                         save_requested = true;
                         ui.close_menu();
                     }
@@ -39,14 +53,22 @@ impl RowlyApp {
                     let can_undo = self.document.as_ref().is_some_and(CsvDocument::can_undo);
                     let can_redo = self.document.as_ref().is_some_and(CsvDocument::can_redo);
                     if ui
-                        .add_enabled(can_undo, egui::Button::new(self.t("menu.edit.undo")))
+                        .add_enabled(
+                            can_undo,
+                            egui::Button::new(self.t("menu.edit.undo"))
+                                .shortcut_text(core_key_hint(CoreCommand::Undo)),
+                        )
                         .clicked()
                     {
                         self.undo();
                         ui.close_menu();
                     }
                     if ui
-                        .add_enabled(can_redo, egui::Button::new(self.t("menu.edit.redo")))
+                        .add_enabled(
+                            can_redo,
+                            egui::Button::new(self.t("menu.edit.redo"))
+                                .shortcut_text(core_key_hint(CoreCommand::Redo)),
+                        )
                         .clicked()
                     {
                         self.redo();
@@ -56,7 +78,8 @@ impl RowlyApp {
                     if ui
                         .add_enabled(
                             self.document.is_some(),
-                            egui::Button::new(self.t("menu.edit.history")),
+                            egui::Button::new(self.t("menu.edit.history"))
+                                .shortcut_text(core_key_hint(CoreCommand::History)),
                         )
                         .clicked()
                     {
@@ -169,7 +192,8 @@ impl RowlyApp {
     //   責務: [show_toolbar: path・cell reference・編集操作・workspace切替用toolbarを描画する。]
     //   処理: [document状態に応じた操作を有効化し、UI描画後に選択された操作を実行する。]
     //   引数: [self: 入力値・workspace・documentを保持する画面状態。 ctx: toolbar描画先。]
-    //   戻り値: [(): toolbar表示とユーザー操作を反映する。]
+    //   戻り値: [(): toolbar表示とユーザー操作を反映する。],
+    //   補足: [Open・Save・Undo・Redoの右側にRegistry由来のkey案内を淡色で表示する。]
     // }
     pub(super) fn show_toolbar(&mut self, ctx: &egui::Context) {
         if self.mode == WorkspaceMode::Help {
@@ -225,14 +249,21 @@ impl RowlyApp {
                             }
                         });
                 }
-                if ui.button(self.t("toolbar.open")).clicked() {
+                if ui
+                    .add(
+                        egui::Button::new(self.t("toolbar.open"))
+                            .shortcut_text(core_key_hint(CoreCommand::Open)),
+                    )
+                    .clicked()
+                {
                     open_requested = true;
                 }
                 if ui
                     .add_enabled(
                         self.document.is_some()
                             && !(self.mode == WorkspaceMode::TextEditor && self.code_buffer_dirty),
-                        egui::Button::new(self.t("toolbar.save")),
+                        egui::Button::new(self.t("toolbar.save"))
+                            .shortcut_text(core_key_hint(CoreCommand::Save)),
                     )
                     .clicked()
                 {
@@ -251,13 +282,21 @@ impl RowlyApp {
                 let can_undo = self.document.as_ref().is_some_and(CsvDocument::can_undo);
                 let can_redo = self.document.as_ref().is_some_and(CsvDocument::can_redo);
                 if ui
-                    .add_enabled(can_undo, egui::Button::new(self.t("toolbar.undo")))
+                    .add_enabled(
+                        can_undo,
+                        egui::Button::new(self.t("toolbar.undo"))
+                            .shortcut_text(core_key_hint(CoreCommand::Undo)),
+                    )
                     .clicked()
                 {
                     undo_requested = true;
                 }
                 if ui
-                    .add_enabled(can_redo, egui::Button::new(self.t("toolbar.redo")))
+                    .add_enabled(
+                        can_redo,
+                        egui::Button::new(self.t("toolbar.redo"))
+                            .shortcut_text(core_key_hint(CoreCommand::Redo)),
+                    )
                     .clicked()
                 {
                     redo_requested = true;

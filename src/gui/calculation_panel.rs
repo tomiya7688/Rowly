@@ -176,7 +176,7 @@ impl RowlyApp {
                 self.refresh_code_buffer();
             }
             self.mode = WorkspaceMode::TextEditor;
-            self.status = self.t_args(
+            self.set_status(
                 "calc.status.raw_shown",
                 &[("cell", &expression_target.to_string())],
             );
@@ -199,7 +199,7 @@ impl RowlyApp {
             CalculationCommand::Recalculate => self.recalculate_calculations(),
             CalculationCommand::Show => {
                 self.mode = WorkspaceMode::TableEditor;
-                self.status = self.t("calc.status.editor_shown");
+                self.set_status("calc.status.editor_shown", &[]);
             }
         }
     }
@@ -213,7 +213,7 @@ impl RowlyApp {
         if let Some(command) = CalculationCommand::from_id(command_id) {
             self.dispatch_calculation_command(command);
         } else {
-            self.status = self.t_args("calc.status.unknown_command", &[("command", command_id)]);
+            self.set_status("calc.status.unknown_command", &[("command", command_id)]);
         }
     }
 
@@ -253,8 +253,8 @@ impl RowlyApp {
     fn recalculate_calculations(&mut self) {
         if let Some(document) = self.document.as_ref() {
             match self.calculation_engine.recalculate_all(document) {
-                Ok(_) => self.status = tr(self.language, "calc.status.recalculated"),
-                Err(error) => self.status = error.to_string(),
+                Ok(_) => self.set_status("calc.status.recalculated", &[]),
+                Err(error) => self.set_status_raw(error.to_string()),
             }
         }
     }
@@ -288,18 +288,18 @@ impl RowlyApp {
             Ok(true) => {
                 self.calculation_engine = staged_engine;
                 self.calculation_bindings_dirty = true;
-                self.status = self.t_args(
+                self.set_status(
                     "calc.status.removed",
                     &[("range", &selected_range.to_string())],
                 );
             }
             Ok(false) => {
-                self.status = self.t_args(
+                self.set_status(
                     "calc.status.none",
                     &[("range", &selected_range.to_string())],
                 );
             }
-            Err(error) => self.status = error,
+            Err(error) => self.set_status_raw(error),
         }
     }
 
@@ -338,7 +338,7 @@ impl RowlyApp {
         let program = match crate::rowly_dsl::parse(&source) {
             Ok(program) => program,
             Err(error) => {
-                self.status = error.to_string();
+                self.set_status_raw(error.to_string());
                 return false;
             }
         };
@@ -361,7 +361,7 @@ impl RowlyApp {
             || !program.functions().is_empty()
             || !has_only_expected_binding_statements
         {
-            self.status = self.t("calc.status.single_binding");
+            self.set_status("calc.status.single_binding", &[]);
             return false;
         }
         let Some(document) = self.document.as_mut() else {
@@ -378,18 +378,17 @@ impl RowlyApp {
                 self.calculation_bindings_dirty = true;
                 match self.calculation_engine.recalculate_all(document) {
                     Ok(_) => {
-                        self.status = tr_args(
-                            self.language,
+                        self.set_status(
                             "calc.status.applied",
                             &[("range", &selected_range.to_string())],
                         );
                     }
-                    Err(error) => self.status = error.to_string(),
+                    Err(error) => self.set_status_raw(error.to_string()),
                 }
                 true
             }
             Err(error) => {
-                self.status = error.to_string();
+                self.set_status_raw(error.to_string());
                 false
             }
         }
@@ -413,11 +412,11 @@ impl RowlyApp {
         match result {
             Ok(false) => false,
             Ok(true) => {
-                self.status = self.t("calc.status.managed_by_user_rly");
+                self.set_status("calc.status.managed_by_user_rly", &[]);
                 true
             }
             Err(error) => {
-                self.status = error.to_string();
+                self.set_status_raw(error.to_string());
                 true
             }
         }

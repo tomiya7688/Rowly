@@ -1,6 +1,6 @@
 use eframe::egui;
 
-use super::RowlyApp;
+use super::{RowlyApp, StatusMessage};
 
 impl RowlyApp {
     // {
@@ -114,12 +114,12 @@ impl RowlyApp {
                     .as_ref()
                     .map(|document| self.calculation_engine.recalculate_all(document))
                 {
-                    Some(Err(error)) => error.to_string(),
-                    _ => self.t_args("history.advanced", &[("steps", &steps.to_string())]),
+                    Some(Err(error)) => StatusMessage::raw(error.to_string()),
+                    _ => StatusMessage::new("history.advanced", &[("steps", &steps.to_string())]),
                 };
                 self.clamp_selection();
             }
-            Some(Err(error)) => self.status = error.to_string(),
+            Some(Err(error)) => self.set_status_raw(error.to_string()),
             None => {}
         }
         self.editing = false;
@@ -143,12 +143,12 @@ impl RowlyApp {
                     .as_ref()
                     .map(|document| self.calculation_engine.recalculate_all(document))
                 {
-                    Some(Err(error)) => error.to_string(),
-                    _ => self.t_args("history.restored", &[("steps", &steps.to_string())]),
+                    Some(Err(error)) => StatusMessage::raw(error.to_string()),
+                    _ => StatusMessage::new("history.restored", &[("steps", &steps.to_string())]),
                 };
                 self.clamp_selection();
             }
-            Some(Err(error)) => self.status = error.to_string(),
+            Some(Err(error)) => self.set_status_raw(error.to_string()),
             None => {}
         }
         self.editing = false;

@@ -493,7 +493,7 @@ impl RowlyApp {
             if let Some(value) = value {
                 self.begin_edit(&value);
             } else {
-                self.status = self.t_args(
+                self.set_status(
                     "status.outside_row",
                     &[("cell", &self.selection.to_string())],
                 );

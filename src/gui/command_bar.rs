@@ -376,7 +376,7 @@ impl RowlyApp {
         {
             if let Some(document) = self.document.as_ref() {
                 if let Err(error) = self.calculation_engine.recalculate_all(document) {
-                    self.status = error.to_string();
+                    self.set_status_raw(error.to_string());
                 }
             }
         }

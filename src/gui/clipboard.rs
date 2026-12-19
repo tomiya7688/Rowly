@@ -2,7 +2,7 @@ use eframe::egui;
 
 use crate::process::CellRange;
 
-use super::{RowlyApp, tr, tr_args};
+use super::RowlyApp;
 
 impl RowlyApp {
     // {
@@ -19,11 +19,7 @@ impl RowlyApp {
         match document.copy_range_tsv(selected_range) {
             Ok(text) => ctx.copy_text(text),
             Err(error) => {
-                self.status = tr_args(
-                    self.language,
-                    "clipboard.copy_failed",
-                    &[("error", &error.to_string())],
-                );
+                self.set_status("clipboard.copy_failed", &[("error", &error.to_string())]);
             }
         }
     }
@@ -36,10 +32,8 @@ impl RowlyApp {
     //   副作用: [成功時にCSV値を編集する。未適用のCode編集がある場合は貼り付けを拒否する。]
     // }
     pub(super) fn paste_csv_values(&mut self, text: &str) {
-        // documentの可変借用と衝突しないよう、言語だけ先に取り出す
-        let language = self.language;
         if self.code_buffer_dirty {
-            self.status = tr(language, "clipboard.apply_code_first");
+            self.set_status("clipboard.apply_code_first", &[]);
             return;
         }
         let Some(document) = self.document.as_mut() else {
@@ -48,31 +42,23 @@ impl RowlyApp {
         let changed_cells = match document.paste_tsv_values(self.selection, text) {
             Ok(cells) if !cells.is_empty() => cells,
             Ok(_) => {
-                self.status = tr(language, "clipboard.no_change");
+                self.set_status("clipboard.no_change", &[]);
                 return;
             }
             Err(error) => {
-                self.status = tr_args(
-                    language,
-                    "error.paste_failed",
-                    &[("error", &error.to_string())],
-                );
+                self.set_status("error.paste_failed", &[("error", &error.to_string())]);
                 return;
             }
         };
 
         // Bindingの定義は変更せず、CSV値に依存する結果だけを再評価する。
-        self.status = match self
+        match self
             .calculation_engine
             .recalculate_for_changes(document, changed_cells)
         {
-            Ok(_) => tr(language, "clipboard.pasted"),
-            Err(error) => tr_args(
-                language,
-                "error.paste_failed",
-                &[("error", &error.to_string())],
-            ),
-        };
+            Ok(_) => self.set_status("clipboard.pasted", &[]),
+            Err(error) => self.set_status("error.paste_failed", &[("error", &error.to_string())]),
+        }
         self.refresh_code_buffer();
     }
 }

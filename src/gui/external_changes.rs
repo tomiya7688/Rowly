@@ -1,7 +1,7 @@
 use eframe::egui;
 
 use super::{
-    CellRef, CsvDocument, CsvFileWatcher, RowlyApp, format_validation_violations, tr, tr_args,
+    CellRef, CsvDocument, CsvFileWatcher, RowlyApp, StatusMessage, tr, tr_args, validation_status,
 };
 
 impl RowlyApp {
@@ -117,33 +117,28 @@ impl RowlyApp {
                 .document
                 .as_mut()
                 .expect("conflict panel requires an open document");
-            self.status = if structural {
+            let outcome = if structural {
                 match document.reapply_local_structural_draft(draft_index) {
-                    Ok(count) => tr_args(
-                        language,
+                    Ok(count) => StatusMessage::new(
                         "conflict.table_reapplied",
                         &[("count", &count.to_string())],
                     ),
-                    Err(error) => tr_args(
-                        language,
-                        "error.reapply_failed",
-                        &[("error", &error.to_string())],
-                    ),
+                    Err(error) => {
+                        StatusMessage::new("error.reapply_failed", &[("error", &error.to_string())])
+                    }
                 }
             } else {
                 match document.reapply_local_cell_conflicts(draft_index) {
-                    Ok(count) => tr_args(
-                        language,
+                    Ok(count) => StatusMessage::new(
                         "conflict.cells_reapplied",
                         &[("count", &count.to_string())],
                     ),
-                    Err(error) => tr_args(
-                        language,
-                        "error.reapply_failed",
-                        &[("error", &error.to_string())],
-                    ),
+                    Err(error) => {
+                        StatusMessage::new("error.reapply_failed", &[("error", &error.to_string())])
+                    }
                 }
             };
+            self.status = outcome;
         }
     }
 
@@ -177,37 +172,34 @@ impl RowlyApp {
             .document
             .as_ref()
             .map_or(0, |document| document.external_conflict_drafts().len());
-        let language = self.language;
-        self.status = match refresh {
+        let next_status = match refresh {
             Some(Ok(true)) => self.document.as_ref().map_or_else(
-                || tr(language, "external.detected"),
+                || StatusMessage::new("external.detected", &[]),
                 |document| {
                     let path = document.path().display().to_string();
                     if conflict_count == 0 {
-                        tr_args(language, "external.synced", &[("path", &path)])
+                        StatusMessage::new("external.synced", &[("path", &path)])
                     } else {
-                        tr_args(
-                            language,
+                        StatusMessage::new(
                             "external.synced_with_conflicts",
                             &[("path", &path), ("count", &conflict_count.to_string())],
                         )
                     }
                 },
             ),
-            Some(Ok(false)) => watcher_error.as_ref().map_or_else(
-                || self.status.clone(),
-                |error| tr_args(language, "external.watch_stopped", &[("error", error)]),
-            ),
-            Some(Err(error)) => tr_args(
-                language,
-                "error.refresh_failed",
-                &[("error", &error.to_string())],
-            ),
+            Some(Ok(false)) => match watcher_error.as_ref() {
+                Some(error) => StatusMessage::new("external.watch_stopped", &[("error", error)]),
+                // 変更が無くwatcherも正常なら、現在の状態表示を保つ
+                None => self.status.clone(),
+            },
+            Some(Err(error)) => {
+                StatusMessage::new("error.refresh_failed", &[("error", &error.to_string())])
+            }
             None => return,
         };
+        self.status = next_status;
         if let Some(error) = watcher_error {
-            self.status.push_str(&tr_args(
-                language,
+            self.status = self.status.clone().with_suffix(StatusMessage::new(
                 "external.watch_stopped_suffix",
                 &[("error", &error)],
             ));
@@ -222,25 +214,17 @@ impl RowlyApp {
             }
             if let Some(document) = self.document.as_ref() {
                 if let Err(error) = self.calculation_engine.recalculate_all(document) {
-                    self.status.push_str(&tr_args(
-                        language,
+                    self.status = self.status.clone().with_suffix(StatusMessage::new(
                         "external.calc_failed_suffix",
                         &[("error", &error.to_string())],
                     ));
                 }
                 let report = document.validation_report();
                 if !report.is_valid() {
-                    self.status = tr_args(
-                        language,
-                        "status.join",
-                        &[
-                            ("status", &self.status),
-                            (
-                                "details",
-                                &format_validation_violations(report.violations(), language),
-                            ),
-                        ],
-                    );
+                    self.status = self
+                        .status
+                        .clone()
+                        .with_details(validation_status(report.violations()));
                 }
             }
         }

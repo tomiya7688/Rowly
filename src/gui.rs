@@ -115,6 +115,110 @@ enum WorkspaceMode {
 }
 
 // {
+//   責務: [StatusMessage: 状態表示をカタログのキーと引数で保持し、言語切替時に組み直せるようにする。]
+//   フィールド: [key: カタログのキー。空文字なら翻訳しない文面。 args: （引数名, 値）の一覧。値はコアやOSの技術的な文面を含むため翻訳しない。 suffixes: 本文の後ろへ連結する追記。 details: status.joinで後ろへ繋ぐ詳細。]
+// }
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct StatusMessage {
+    key: &'static str,
+    args: Vec<(&'static str, String)>,
+    suffixes: Vec<StatusMessage>,
+    details: Option<Box<StatusMessage>>,
+}
+
+impl StatusMessage {
+    // {
+    //   責務: [new: キーと引数から状態表示を作る。]
+    //   処理: [引数の値を所有する文字列へ複製して保持する。]
+    //   引数: [key: カタログのキー。 args: （引数名, 値）の一覧。]
+    //   戻り値: [StatusMessage: 追記・詳細なしの状態表示。]
+    // }
+    pub(super) fn new(key: &'static str, args: &[(&'static str, &str)]) -> Self {
+        Self {
+            key,
+            args: args
+                .iter()
+                .map(|(name, value)| (*name, (*value).to_owned()))
+                .collect(),
+            suffixes: Vec::new(),
+            details: None,
+        }
+    }
+
+    // {
+    //   責務: [raw: 翻訳しない文面の状態表示を作る。]
+    //   処理: [空キーと文面1つの引数で保持する。]
+    //   引数: [text: そのまま表示する文。]
+    //   戻り値: [StatusMessage: 言語切替でも変わらない状態表示。]
+    // }
+    pub(super) fn raw(text: impl Into<String>) -> Self {
+        Self {
+            key: "",
+            args: vec![("text", text.into())],
+            suffixes: Vec::new(),
+            details: None,
+        }
+    }
+
+    // {
+    //   責務: [with_suffix: 本文の後ろへ連結する追記を加える。]
+    //   処理: [追記を末尾へ積む。]
+    //   引数: [self: 元の状態表示。 suffix: 追記する状態表示。]
+    //   戻り値: [StatusMessage: 追記を加えた状態表示。]
+    // }
+    pub(super) fn with_suffix(mut self, suffix: StatusMessage) -> Self {
+        self.suffixes.push(suffix);
+        self
+    }
+
+    // {
+    //   責務: [with_details: status.joinで繋ぐ詳細を加える。]
+    //   処理: [詳細を保持し、表示時に本文と詳細を言語別の区切りで繋ぐ。]
+    //   引数: [self: 元の状態表示。 details: 後ろへ繋ぐ詳細。]
+    //   戻り値: [StatusMessage: 詳細を加えた状態表示。]
+    // }
+    pub(super) fn with_details(mut self, details: StatusMessage) -> Self {
+        self.details = Some(Box::new(details));
+        self
+    }
+
+    // {
+    //   責務: [text: 指定言語で状態表示の文を組み立てる。]
+    //   処理: [キーが空なら文面をそのまま、引数なしならtr、引数ありならtr_argsで変換し、追記と詳細を繋ぐ。]
+    //   引数: [self: 状態表示。 language: 表示言語。]
+    //   戻り値: [String: 画面に出す文。]
+    // }
+    pub(super) fn text(&self, language: Language) -> String {
+        let mut text = if self.key.is_empty() {
+            self.args
+                .first()
+                .map(|(_, value)| value.clone())
+                .unwrap_or_default()
+        } else if self.args.is_empty() {
+            tr(language, self.key)
+        } else {
+            let args: Vec<(&str, &str)> = self
+                .args
+                .iter()
+                .map(|(name, value)| (*name, value.as_str()))
+                .collect();
+            tr_args(language, self.key, &args)
+        };
+        for suffix in &self.suffixes {
+            text.push_str(&suffix.text(language));
+        }
+        match &self.details {
+            Some(details) => tr_args(
+                language,
+                "status.join",
+                &[("status", &text), ("details", &details.text(language))],
+            ),
+            None => text,
+        }
+    }
+}
+
+// {
 //   責務: [RowlyApp: CSV documentとGUI各画面の状態を保持し、ユーザー操作をprocess APIへ仲介する。]
 //   フィールド: [mode/help_return_mode: 現在画面とhelpからの復帰先。 path_input/reference_input: pathとcell address入力。 code_buffer/code_buffer_dirty: CSV text編集値と未適用状態。 document/file_watcher: 開いたCSVと外部変更監視。 status/zoom: 表示messageと拡大率。 selection/selection_anchor: 選択cellと範囲起点。 editing/edit_value: inline edit状態と入力text。 validation_candidates_open/validation_candidate_index: 入力候補popup状態。 help: help viewer。 view: 表示だけの並べ替え状態と表示行から文書行への対応表。 history_panel_open: 操作履歴パネルの開閉。 language: 画面の表示言語。]
 // }
@@ -134,7 +238,7 @@ pub struct RowlyApp {
     calculation_trigger: CalculationTrigger,
     calculation_editor_target: Option<CellRef>,
     file_watcher: Option<CsvFileWatcher>,
-    status: String,
+    status: StatusMessage,
     zoom: f32,
     selection: CellRef,
     selection_anchor: CellRef,
@@ -173,7 +277,7 @@ impl Default for RowlyApp {
             calculation_trigger: CalculationTrigger::DependencyChange,
             calculation_editor_target: None,
             file_watcher: None,
-            status: tr(language, "status.open_csv"),
+            status: StatusMessage::new("status.open_csv", &[]),
             zoom: 100.0,
             selection: CellRef::new(0, 0),
             selection_anchor: CellRef::new(0, 0),
@@ -212,41 +316,38 @@ impl RowlyApp {
 
     // {
     //   責務: [set_language: 表示言語を切り替えて利用者の設定へ保存する。]
-    //   処理: [状態表示を新言語へ翻訳し直したうえでlanguageを更新し、保存を試みる（失敗しても画面は動かす）。]
+    //   処理: [languageを更新し（状態表示は表示時に新言語で組み直される）、保存を試みる（失敗しても画面は動かす）。]
     //   引数: [self: 表示言語を持つ画面状態。 language: 新しい表示言語。]
     //   戻り値: [(): 無し。]
     //   副作用: [利用者の設定ファイルを更新する。]
     // }
     pub(super) fn set_language(&mut self, language: Language) {
         if self.language != language {
-            self.retranslate_status(self.language, language);
             self.language = language;
             i18n::persist_language(language);
         }
     }
 
     // {
-    //   責務: [retranslate_status: 引数を持たない定型の状態表示を、新しい言語の同じ文へ置き換える。]
-    //   処理: [現在のstatusが旧言語の定型キーの訳文と一致すれば、新言語の訳文へ差し替える。一致しなければ（動的な文面）何もしない。]
-    //   引数: [self: statusを持つ画面状態。 old: 切替前の言語。 new: 切替後の言語。]
+    //   責務: [set_status: キーと引数を保持した状態表示を設定する。]
+    //   処理: [StatusMessage::newでキーと引数を保存し、statusを置き換える。表示時に現在の言語で文へ変換する。]
+    //   引数: [self: statusを持つ画面状態。 key: カタログのキー。 args: （引数名, 値）の一覧。]
     //   戻り値: [(): 無し。]
-    //   副作用: [statusを更新することがある。設定ファイルは触らない。]
+    //   副作用: [statusを更新する。]
     // }
-    fn retranslate_status(&mut self, old: Language, new: Language) {
-        // 引数を持たない状態表示のキー一覧
-        const KEYS: [&str; 8] = [
-            "status.open_csv",
-            "file.nothing_to_save",
-            "project.save_before_switch",
-            "calc.status.editor_shown",
-            "calc.status.recalculated",
-            "calc.status.single_binding",
-            "calc.status.managed_by_user_rly",
-            "clipboard.apply_code_first",
-        ];
-        if let Some(key) = KEYS.iter().find(|key| tr(old, key) == self.status) {
-            self.status = tr(new, key);
-        }
+    pub(super) fn set_status(&mut self, key: &'static str, args: &[(&'static str, &str)]) {
+        self.status = StatusMessage::new(key, args);
+    }
+
+    // {
+    //   責務: [set_status_raw: 翻訳しない文面（コアやOSが返した技術的なエラー文）を状態表示へ設定する。]
+    //   処理: [StatusMessage::rawで文面をそのまま保存する。言語を切り替えても変わらない。]
+    //   引数: [self: statusを持つ画面状態。 text: そのまま表示する文。]
+    //   戻り値: [(): 無し。]
+    //   副作用: [statusを更新する。]
+    // }
+    pub(super) fn set_status_raw(&mut self, text: impl Into<String>) {
+        self.status = StatusMessage::raw(text);
     }
 
     // {
@@ -396,7 +497,7 @@ impl RowlyApp {
     fn show_status(&mut self, ctx: &egui::Context) {
         egui::TopBottomPanel::bottom("status_bar").show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.label(&self.status);
+                ui.label(self.status.text(self.language));
                 if let Some(document) = self.document.as_ref() {
                     ui.separator();
                     ui.label(self.t_args(
@@ -462,12 +563,12 @@ fn column_label(mut column: usize) -> String {
 }
 
 // {
-//   責務: [format_validation_violations: 入力規則違反をstatus表示用の短い文字列へ整形する。]
-//   処理: [先頭3件のrow・column・value・ruleを列挙し、残件数を付ける。]
-//   引数: [violations: documentが返した入力規則違反一覧。 language: 文を出す表示言語。]
-//   戻り値: [String: 最大3件の詳細と残件数を含むmessage。]
+//   責務: [validation_status: 入力規則違反をstatus表示用のStatusMessageへ整形する。]
+//   処理: [先頭3件のrow・column・value・ruleを技術的な文面として列挙し、残件数があれば別キーで表す。]
+//   引数: [violations: documentが返した入力規則違反一覧。]
+//   戻り値: [StatusMessage: 最大3件の詳細と残件数を含む状態表示。]
 // }
-fn format_validation_violations(violations: &[ValidationViolation], language: Language) -> String {
+fn validation_status(violations: &[ValidationViolation]) -> StatusMessage {
     let details = violations
         .iter()
         .take(3)
@@ -484,10 +585,9 @@ fn format_validation_violations(violations: &[ValidationViolation], language: La
         .join("; ");
     let remaining = violations.len().saturating_sub(3);
     if remaining == 0 {
-        tr_args(language, "validation.rejected", &[("details", &details)])
+        StatusMessage::new("validation.rejected", &[("details", &details)])
     } else {
-        tr_args(
-            language,
+        StatusMessage::new(
             "validation.rejected_more",
             &[("details", &details), ("remaining", &remaining.to_string())],
         )
@@ -544,20 +644,45 @@ mod status_language_tests {
 
     // {
     //   責務: [status_follows_language_switch: 定型の状態表示が言語切替で追従することを確かめる。]
-    //   処理: [旧言語の定型文を置いて再翻訳し、新言語の訳文になるか、動的な文面は変わらないかを確認する。]
+    //   処理: [定型文と翻訳しない文面を保持し、言語ごとの表示が変わるか、文面が変わらないかを確認する。]
     //   引数: []
     //   戻り値: [(): 失敗時はpanicする。]
     // }
     #[test]
     fn status_follows_language_switch() {
-        let mut app = RowlyApp {
-            status: tr(Language::Ja, "status.open_csv"),
-            ..RowlyApp::default()
-        };
-        app.retranslate_status(Language::Ja, Language::En);
-        assert_eq!(app.status, tr(Language::En, "status.open_csv"));
-        app.status = "custom message".to_owned();
-        app.retranslate_status(Language::En, Language::Ja);
-        assert_eq!(app.status, "custom message");
+        let mut app = RowlyApp::default();
+        app.set_status("status.open_csv", &[]);
+        assert_eq!(
+            app.status.text(Language::En),
+            tr(Language::En, "status.open_csv")
+        );
+        assert_eq!(
+            app.status.text(Language::Ja),
+            tr(Language::Ja, "status.open_csv")
+        );
+        app.set_status_raw("custom message");
+        assert_eq!(app.status.text(Language::En), "custom message");
+        assert_eq!(app.status.text(Language::Ja), "custom message");
+    }
+
+    // {
+    //   責務: [status_with_args_follows_language_switch: 引数付きの状態表示が言語切替で組み直され、引数が保たれることを確かめる。]
+    //   処理: [pathつきの保存文を言語ごとに組み立て、文面が変わりpathが残ることを確認する。]
+    //   引数: []
+    //   戻り値: [(): 失敗時はpanicする。]
+    // }
+    #[test]
+    fn status_with_args_follows_language_switch() {
+        let mut app = RowlyApp::default();
+        app.set_status("file.saved", &[("path", "/tmp/data.csv")]);
+        let ja = app.status.text(Language::Ja);
+        let en = app.status.text(Language::En);
+        assert_ne!(ja, en);
+        assert!(ja.contains("/tmp/data.csv"));
+        assert!(en.contains("/tmp/data.csv"));
+        assert_eq!(
+            en,
+            tr_args(Language::En, "file.saved", &[("path", "/tmp/data.csv")])
+        );
     }
 }

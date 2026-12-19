@@ -1,6 +1,6 @@
 use crate::process::{CellRef, CsvDocument, DocumentError};
 
-use super::{RowlyApp, format_validation_violations, tr_args, update_selection};
+use super::{RowlyApp, StatusMessage, update_selection, validation_status};
 
 impl RowlyApp {
     // {
@@ -20,7 +20,7 @@ impl RowlyApp {
                 self.code_buffer = text;
                 self.code_buffer_dirty = false;
             }
-            Err(error) => self.status = error.to_string(),
+            Err(error) => self.set_status_raw(error.to_string()),
         }
     }
 
@@ -31,10 +31,8 @@ impl RowlyApp {
     //   戻り値: [(): 適用成否をdirty flag・buffer・statusへ反映する。]
     // }
     pub(super) fn apply_code_buffer(&mut self) {
-        let message_no_csv = self.t("status.no_csv_apply");
-        let message_applied = self.t("status.code_applied");
         let Some(document) = self.document.as_mut() else {
-            self.status = message_no_csv;
+            self.status = StatusMessage::new("status.no_csv_apply", &[]);
             return;
         };
         let result = document.apply_csv_text(&self.code_buffer);
@@ -42,16 +40,16 @@ impl RowlyApp {
             Ok(()) => {
                 self.code_buffer_dirty = false;
                 self.status = match self.calculation_engine.recalculate_all(document) {
-                    Ok(_) => message_applied,
-                    Err(error) => error.to_string(),
+                    Ok(_) => StatusMessage::new("status.code_applied", &[]),
+                    Err(error) => StatusMessage::raw(error.to_string()),
                 };
                 self.refresh_code_buffer();
                 self.clamp_selection();
             }
             Err(DocumentError::ValidationRejected { violations }) => {
-                self.status = format_validation_violations(&violations, self.language);
+                self.status = validation_status(&violations);
             }
-            Err(error) => self.status = error.to_string(),
+            Err(error) => self.set_status_raw(error.to_string()),
         }
     }
 
@@ -105,7 +103,6 @@ impl RowlyApp {
     //   副作用: [成功時にdocumentを編集する。]
     // }
     pub(super) fn set_cell(&mut self, row: usize, column: usize, value: String) -> bool {
-        let language = self.language;
         let Some(document) = self.document.as_mut() else {
             return false;
         };
@@ -116,17 +113,17 @@ impl RowlyApp {
                     .calculation_engine
                     .recalculate_for_changes(document, [CellRef::new(row, column)])
                 {
-                    Ok(_) => tr_args(language, "status.cell_updated", &[("cell", &cell)]),
-                    Err(error) => error.to_string(),
+                    Ok(_) => StatusMessage::new("status.cell_updated", &[("cell", &cell)]),
+                    Err(error) => StatusMessage::raw(error.to_string()),
                 };
                 true
             }
             Err(DocumentError::ValidationRejected { violations }) => {
-                self.status = format_validation_violations(&violations, self.language);
+                self.status = validation_status(&violations);
                 false
             }
             Err(error) => {
-                self.status = error.to_string();
+                self.set_status_raw(error.to_string());
                 false
             }
         }
@@ -169,10 +166,9 @@ impl RowlyApp {
         match self.reference_input.parse::<CellRef>() {
             Ok(reference) => {
                 self.set_selection(reference, false);
-                self.status =
-                    self.t_args("status.selected", &[("cell", &self.selection.to_string())]);
+                self.set_status("status.selected", &[("cell", &self.selection.to_string())]);
             }
-            Err(error) => self.status = error.to_string(),
+            Err(error) => self.set_status_raw(error.to_string()),
         }
     }
 
@@ -188,8 +184,7 @@ impl RowlyApp {
             .document
             .as_mut()
             .map(|document| document.insert_rows(self.selection.row(), 1));
-        let message = self.t("status.inserted_row");
-        self.apply_structure_result(result, &message);
+        self.apply_structure_result(result, "status.inserted_row");
     }
 
     // {
@@ -204,8 +199,7 @@ impl RowlyApp {
             .document
             .as_mut()
             .map(|document| document.delete_rows(self.selection.row(), 1));
-        let message = self.t("status.deleted_row");
-        self.apply_structure_result(result, &message);
+        self.apply_structure_result(result, "status.deleted_row");
     }
 
     // {
@@ -220,8 +214,7 @@ impl RowlyApp {
             .document
             .as_mut()
             .map(|document| document.insert_columns(self.selection.column(), 1));
-        let message = self.t("status.inserted_column");
-        self.apply_structure_result(result, &message);
+        self.apply_structure_result(result, "status.inserted_column");
     }
 
     // {
@@ -236,28 +229,27 @@ impl RowlyApp {
             .document
             .as_mut()
             .map(|document| document.delete_columns(self.selection.column(), 1));
-        let message = self.t("status.deleted_column");
-        self.apply_structure_result(result, &message);
+        self.apply_structure_result(result, "status.deleted_column");
     }
 
     // {
     //   責務: [apply_structure_result: row・column構造操作のoption付き結果を画面状態へ反映する。]
     //   処理: [成功時にstatus設定とselection clampを行い、errorまたはdocument不在をstatusへ表示する。]
-    //   引数: [self: status・selection・editing state。 result: document不在または構造操作結果。 success: 成功時に使うstatus text。]
+    //   引数: [self: status・selection・editing state。 result: document不在または構造操作結果。 success: 成功時に使うstatusのカタログキー。]
     //   戻り値: [(): 操作結果を画面状態へ反映する。]
     // }
     pub(super) fn apply_structure_result(
         &mut self,
         result: Option<Result<(), crate::process::DocumentError>>,
-        success: &str,
+        success: &'static str,
     ) {
         match result {
             Some(Ok(())) => {
-                self.status = success.to_owned();
+                self.set_status(success, &[]);
                 self.clamp_selection();
             }
-            Some(Err(error)) => self.status = error.to_string(),
-            None => self.status = self.t("status.open_csv"),
+            Some(Err(error)) => self.set_status_raw(error.to_string()),
+            None => self.set_status("status.open_csv", &[]),
         }
         self.editing = false;
     }
@@ -290,8 +282,6 @@ impl RowlyApp {
     //   戻り値: [(): undo結果をstatus・selection・editing stateへ反映する。]
     // }
     pub(super) fn undo(&mut self) {
-        let done = self.t("status.undone");
-        let nothing = self.t("status.nothing_undo");
         match self.document.as_mut().map(CsvDocument::undo) {
             Some(Ok(true)) => {
                 self.status = match self
@@ -299,14 +289,13 @@ impl RowlyApp {
                     .as_ref()
                     .map(|document| self.calculation_engine.recalculate_all(document))
                 {
-                    Some(Ok(_)) => done,
-                    Some(Err(error)) => error.to_string(),
-                    None => done,
+                    Some(Ok(_)) | None => StatusMessage::new("status.undone", &[]),
+                    Some(Err(error)) => StatusMessage::raw(error.to_string()),
                 };
                 self.clamp_selection();
             }
-            Some(Ok(false)) => self.status = nothing,
-            Some(Err(error)) => self.status = error.to_string(),
+            Some(Ok(false)) => self.set_status("status.nothing_undo", &[]),
+            Some(Err(error)) => self.set_status_raw(error.to_string()),
             None => {}
         }
         self.editing = false;
@@ -319,8 +308,6 @@ impl RowlyApp {
     //   戻り値: [(): redo結果をstatus・selection・editing stateへ反映する。]
     // }
     pub(super) fn redo(&mut self) {
-        let done = self.t("status.redone");
-        let nothing = self.t("status.nothing_redo");
         match self.document.as_mut().map(CsvDocument::redo) {
             Some(Ok(true)) => {
                 self.status = match self
@@ -328,14 +315,13 @@ impl RowlyApp {
                     .as_ref()
                     .map(|document| self.calculation_engine.recalculate_all(document))
                 {
-                    Some(Ok(_)) => done,
-                    Some(Err(error)) => error.to_string(),
-                    None => done,
+                    Some(Ok(_)) | None => StatusMessage::new("status.undone", &[]),
+                    Some(Err(error)) => StatusMessage::raw(error.to_string()),
                 };
                 self.clamp_selection();
             }
-            Some(Ok(false)) => self.status = nothing,
-            Some(Err(error)) => self.status = error.to_string(),
+            Some(Ok(false)) => self.set_status("status.nothing_redo", &[]),
+            Some(Err(error)) => self.set_status_raw(error.to_string()),
             None => {}
         }
         self.editing = false;

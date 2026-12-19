@@ -55,6 +55,7 @@
 | Chart | [`CHARTS.md`](CHARTS.md) | #301〜#305 |
 | 印刷・PDF | [`PRINT_OUTPUT.md`](PRINT_OUTPUT.md) | #306〜#310 |
 | GUIの列見出しからの絞り込み・並べ替えと操作履歴の復元 | [`GUI_SORT_FILTER_HISTORY.md`](GUI_SORT_FILTER_HISTORY.md) | 利用者ループ1周目 |
+| GUIの列幅・折り返しと貼り付けの形式 | [`GUI_COLUMN_WIDTH_AND_PASTE.md`](GUI_COLUMN_WIDTH_AND_PASTE.md) |
 | 明示データ変換 | [`DATA_TRANSFORMATIONS.md`](DATA_TRANSFORMATIONS.md) | #311〜#316 |
 | workspace tab・ナビゲーション | [`WORKSPACE_NAVIGATION.md`](WORKSPACE_NAVIGATION.md) | #317〜#320 |
 | Edit入力バー | [`EDIT_INPUT_BAR.md`](EDIT_INPUT_BAR.md) | #321〜#324 |

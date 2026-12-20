@@ -26,6 +26,7 @@ impl RowlyApp {
         let mut calculation_remove_requested = false;
         let mut calculation_show_requested = false;
         let mut help_target = None;
+        let mut help_home = None;
         let mut language_requested: Option<Language> = None;
         egui::TopBottomPanel::top("menu_bar").show(ctx, |ui| {
             ui.horizontal(|ui| {
@@ -175,6 +176,15 @@ impl RowlyApp {
                     });
                 });
                 ui.menu_button(self.t("menu.help"), |ui| {
+                    if ui.button(self.t("help.doc.shortcuts")).clicked() {
+                        help_home = Some(true);
+                        ui.close_menu();
+                    }
+                    if ui.button(self.t("menu.help.home")).clicked() {
+                        help_home = Some(false);
+                        ui.close_menu();
+                    }
+                    ui.separator();
                     if ui.button(self.t("menu.help.dsl_reference")).clicked() {
                         help_target = Some(HelpTarget::new(HelpDocument::Reference, "source"));
                         ui.close_menu();
@@ -212,6 +222,9 @@ impl RowlyApp {
         }
         if let Some(target) = help_target {
             self.open_help_target(target);
+        }
+        if let Some(shortcuts) = help_home {
+            self.open_help_home(shortcuts);
         }
     }
 

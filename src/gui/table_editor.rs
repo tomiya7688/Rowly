@@ -1,13 +1,18 @@
 use eframe::egui;
 
 use super::{
-    CELL_WIDTH, GUTTER_WIDTH, ROW_HEIGHT, RowlyApp, WorkspaceMode, cell_range, column_label,
-    update_selection,
+    GUTTER_WIDTH, ROW_HEIGHT, RowlyApp, WorkspaceMode, cell_range, column_label, update_selection,
 };
 use crate::process::CellRef;
 
 /// 列見出しの絞り込みボタンの幅
 const FILTER_BUTTON_WIDTH: f32 = 22.0;
+/// 列見出しの折り返しボタンの幅
+const WRAP_BUTTON_WIDTH: f32 = 22.0;
+/// 列幅のドラッグ操作を受ける、列の右端の当たり判定の半幅
+const RESIZE_HANDLE_HALF_WIDTH: f32 = 3.0;
+/// ボタンの文字の左右の余白の合計（自動幅合わせで足す）
+const CELL_TEXT_PADDING: f32 = 16.0;
 
 impl RowlyApp {
     /// ```text
@@ -105,7 +110,15 @@ impl RowlyApp {
         // 絞り込みで隠れた行を除いた表示行数
         let display_rows = self.view.display_row_count(row_count);
         let column_count = document.column_count();
-        let total_width = GUTTER_WIDTH + column_count as f32 * CELL_WIDTH;
+        // 列ごとの幅と折り返し。この1フレームの間は写しを使い、変更は表示状態へ直接書く
+        self.view.layout_mut().ensure(column_count);
+        let layout = self.view.layout().clone();
+        let total_width = GUTTER_WIDTH + layout.total(column_count);
+        // 列幅の上限は画面の幅
+        let max_column_width = ui.available_width();
+        // 折り返しボタンの説明文（翻訳済み）
+        let wrap_column_tip = super::tr(self.language, "table.wrap.column");
+        let wrap_all_tip = super::tr(self.language, "table.wrap.all");
         let allowed_values = document
             .allowed_values_for_column(self.selection.column())
             .map(<[String]>::to_vec);
@@ -129,34 +142,118 @@ impl RowlyApp {
             .auto_shrink([false, false])
             .show_viewport(ui, |ui, viewport| {
                 ui.set_min_width(total_width.max(viewport.width()));
-                let first_column = (((viewport.min.x - GUTTER_WIDTH).max(0.0) / CELL_WIDTH).floor()
-                    as usize)
-                    .min(column_count);
-                let last_column = (((viewport.max.x - GUTTER_WIDTH).max(0.0) / CELL_WIDTH).ceil()
-                    as usize)
-                    .saturating_add(1)
+                let first_column =
+                    layout.column_at((viewport.min.x - GUTTER_WIDTH).max(0.0), column_count);
+                let last_column = layout
+                    .column_at((viewport.max.x - GUTTER_WIDTH).max(0.0), column_count)
+                    .saturating_add(2)
                     .min(column_count);
 
                 ui.horizontal(|ui| {
-                    ui.add_sized([GUTTER_WIDTH, ROW_HEIGHT], egui::Label::new("#"));
-                    ui.add_space(first_column as f32 * CELL_WIDTH);
+                    // 表全体の折り返しの切り替え
+                    if ui
+                        .add_sized(
+                            [GUTTER_WIDTH, ROW_HEIGHT],
+                            egui::Button::new("#↩").selected(layout.wrap_all()),
+                        )
+                        .on_hover_text(wrap_all_tip.as_str())
+                        .clicked()
+                    {
+                        self.view.layout_mut().toggle_all();
+                    }
+                    ui.add_space(layout.offset(first_column));
                     for column in first_column..last_column {
                         let label = column_label(column);
                         let selected = self.selection.column() == column;
                         let filtered = self.view.filter_for(column).is_some();
-                        let sort_clicked = ui
-                            .add_sized(
-                                [CELL_WIDTH - FILTER_BUTTON_WIDTH, ROW_HEIGHT],
-                                egui::Button::new(label).selected(selected),
-                            )
-                            .clicked();
-                        // 絞り込みボタン。押すとその列の値の一覧を開く（絞り込み中は強調）
-                        let filter_clicked = ui
-                            .add_sized(
-                                [FILTER_BUTTON_WIDTH, ROW_HEIGHT],
-                                egui::Button::new("▼").selected(filtered),
-                            )
-                            .clicked();
+                        let column_width = layout.width(column);
+                        // 見出しの3つのボタンは隙間なく並べ、列幅ちょうどにする
+                        let mut sort_clicked = false;
+                        let mut filter_clicked = false;
+                        let cell = ui.scope(|ui| {
+                            ui.spacing_mut().item_spacing.x = 0.0;
+                            sort_clicked = ui
+                                .add_sized(
+                                    [
+                                        column_width - FILTER_BUTTON_WIDTH - WRAP_BUTTON_WIDTH,
+                                        ROW_HEIGHT,
+                                    ],
+                                    egui::Button::new(label.clone()).selected(selected),
+                                )
+                                .clicked();
+                            // 絞り込みボタン。押すとその列の値の一覧を開く（絞り込み中は強調）
+                            filter_clicked = ui
+                                .add_sized(
+                                    [FILTER_BUTTON_WIDTH, ROW_HEIGHT],
+                                    egui::Button::new("▼").selected(filtered),
+                                )
+                                .clicked();
+                            // 折り返しボタン。その列の折り返しを切り替える
+                            if ui
+                                .add_sized(
+                                    [WRAP_BUTTON_WIDTH, ROW_HEIGHT],
+                                    egui::Button::new("↩").selected(layout.is_wrapped(column)),
+                                )
+                                .on_hover_text(wrap_column_tip.as_str())
+                                .clicked()
+                            {
+                                self.view.layout_mut().toggle_column(column);
+                            }
+                        });
+                        // 列の右端のドラッグで幅を変え、ダブルクリックで中身に合わせる
+                        let rect = cell.response.rect;
+                        let handle = egui::Rect::from_x_y_ranges(
+                            (rect.right() - RESIZE_HANDLE_HALF_WIDTH)
+                                ..=(rect.right() + RESIZE_HANDLE_HALF_WIDTH),
+                            rect.y_range(),
+                        );
+                        let handle_response = ui.interact(
+                            handle,
+                            ui.id().with(("column_resize", column)),
+                            egui::Sense::click_and_drag(),
+                        );
+                        if handle_response.hovered() || handle_response.dragged() {
+                            ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+                        }
+                        // 下限は見出しの文字が読める幅
+                        let font = egui::TextStyle::Button.resolve(ui.style());
+                        let text_color = ui.visuals().text_color();
+                        let header_width = ui
+                            .painter()
+                            .layout_no_wrap(label.clone(), font.clone(), text_color)
+                            .size()
+                            .x;
+                        let min_width = header_width
+                            + CELL_TEXT_PADDING
+                            + FILTER_BUTTON_WIDTH
+                            + WRAP_BUTTON_WIDTH;
+                        if handle_response.double_clicked() {
+                            let mut content = 0.0_f32;
+                            for content_row in 0..row_count {
+                                if let Some(text) = document.cell(content_row, column) {
+                                    let width = ui
+                                        .painter()
+                                        .layout_no_wrap(text.to_owned(), font.clone(), text_color)
+                                        .size()
+                                        .x;
+                                    content = content.max(width);
+                                }
+                            }
+                            self.view.layout_mut().fit_width(
+                                column,
+                                content,
+                                CELL_TEXT_PADDING,
+                                min_width,
+                                max_column_width,
+                            );
+                        } else if handle_response.dragged() {
+                            self.view.layout_mut().set_width(
+                                column,
+                                column_width + handle_response.drag_delta().x,
+                                min_width,
+                                max_column_width,
+                            );
+                        }
                         if filter_clicked {
                             self.view.open_popup(document, column);
                         }
@@ -178,194 +275,220 @@ impl RowlyApp {
                     }
                 });
 
-                egui::ScrollArea::vertical()
-                    .id_salt("table_grid_vertical")
-                    .auto_shrink([false, false])
-                    .show_rows(ui, ROW_HEIGHT, display_rows, |ui, visible_rows| {
-                        for display_row in visible_rows {
-                            // 表示行を文書の行番号へ戻す。以降の選択・編集・書込みは文書の行番号を使う
+                // 折り返し中だけ、表示行ごとの高さを先に求める（文書は読むだけ）
+                let wrap_active = layout.any_wrapped(column_count);
+                let heights: Vec<f32> = if wrap_active {
+                    (0..display_rows)
+                        .map(|display_row| {
                             let row = self.view.document_row(display_row);
-                            ui.horizontal(|ui| {
-                                let row_header = ui.add_sized(
-                                    [GUTTER_WIDTH, ROW_HEIGHT],
-                                    egui::Button::new(
-                                        self.view.row_number_label(display_row).to_string(),
-                                    )
-                                    .selected(self.selection.row() == row),
-                                );
-                                if row_header.clicked() {
-                                    let column = self.selection.column();
-                                    update_selection(
-                                        &mut self.selection,
-                                        &mut self.selection_anchor,
-                                        &mut self.reference_input,
-                                        &mut self.editing,
-                                        CellRef::new(row, column),
-                                        false,
-                                        (row_count, column_count),
+                            layout.row_height(column_count, |column| document.cell(row, column))
+                        })
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                // 1行ぶんの描画。row_h はその行の高さ（折り返しが無ければ ROW_HEIGHT）
+                let mut render_row = |ui: &mut egui::Ui, display_row: usize, row_h: f32| {
+                    // 表示行を文書の行番号へ戻す。以降の選択・編集・書込みは文書の行番号を使う
+                    let row = self.view.document_row(display_row);
+                    ui.horizontal(|ui| {
+                        let row_header = ui.add_sized(
+                            [GUTTER_WIDTH, row_h],
+                            egui::Button::new(self.view.row_number_label(display_row).to_string())
+                                .selected(self.selection.row() == row),
+                        );
+                        if row_header.clicked() {
+                            let column = self.selection.column();
+                            update_selection(
+                                &mut self.selection,
+                                &mut self.selection_anchor,
+                                &mut self.reference_input,
+                                &mut self.editing,
+                                CellRef::new(row, column),
+                                false,
+                                (row_count, column_count),
+                            );
+                        }
+                        ui.add_space(layout.offset(first_column));
+
+                        for column in first_column..last_column {
+                            let reference = CellRef::new(row, column);
+                            let value = document.cell(row, column);
+                            let range = cell_range(self.selection_anchor, self.selection);
+                            let selected = row >= range.0
+                                && row <= range.1
+                                && column >= range.2
+                                && column <= range.3;
+
+                            if self.editing && self.selection == reference && value.is_some() {
+                                let candidates = if row > 0 {
+                                    allowed_values.as_deref()
+                                } else {
+                                    None
+                                };
+                                let has_candidate_rule = candidates.is_some();
+                                let mut open_clicked = false;
+                                let editor_width = if has_candidate_rule {
+                                    layout.width(column) - 24.0
+                                } else {
+                                    layout.width(column)
+                                };
+                                ui.horizontal(|ui| {
+                                    let response = ui.add_sized(
+                                        [editor_width, row_h],
+                                        egui::TextEdit::singleline(&mut self.edit_value),
                                     );
-                                }
-                                ui.add_space(first_column as f32 * CELL_WIDTH);
-
-                                for column in first_column..last_column {
-                                    let reference = CellRef::new(row, column);
-                                    let value = document.cell(row, column);
-                                    let range = cell_range(self.selection_anchor, self.selection);
-                                    let selected = row >= range.0
-                                        && row <= range.1
-                                        && column >= range.2
-                                        && column <= range.3;
-
-                                    if self.editing
-                                        && self.selection == reference
-                                        && value.is_some()
+                                    response.request_focus();
+                                    candidate_popup_anchor = Some(response.rect);
+                                    if has_candidate_rule
+                                        && ui
+                                            .add_sized([24.0, row_h], egui::Button::new("▾"))
+                                            .clicked()
                                     {
-                                        let candidates = if row > 0 {
-                                            allowed_values.as_deref()
-                                        } else {
-                                            None
-                                        };
-                                        let has_candidate_rule = candidates.is_some();
-                                        let mut open_clicked = false;
-                                        let editor_width = if has_candidate_rule {
-                                            CELL_WIDTH - 24.0
-                                        } else {
-                                            CELL_WIDTH
-                                        };
-                                        ui.horizontal(|ui| {
-                                            let response = ui.add_sized(
-                                                [editor_width, ROW_HEIGHT],
-                                                egui::TextEdit::singleline(&mut self.edit_value),
-                                            );
-                                            response.request_focus();
-                                            candidate_popup_anchor = Some(response.rect);
-                                            if has_candidate_rule
-                                                && ui
-                                                    .add_sized(
-                                                        [24.0, ROW_HEIGHT],
-                                                        egui::Button::new("▾"),
-                                                    )
-                                                    .clicked()
-                                            {
-                                                open_clicked = true;
-                                            }
-                                        });
-
-                                        let (alt_down, down, up, enter, escape, tab) =
-                                            ui.input(|input| {
-                                                (
-                                                    input.modifiers.alt
-                                                        && input.key_pressed(egui::Key::ArrowDown),
-                                                    input.key_pressed(egui::Key::ArrowDown),
-                                                    input.key_pressed(egui::Key::ArrowUp),
-                                                    input.key_pressed(egui::Key::Enter),
-                                                    input.key_pressed(egui::Key::Escape),
-                                                    input.key_pressed(egui::Key::Tab),
-                                                )
-                                            });
-                                        if open_clicked || has_candidate_rule && alt_down {
-                                            self.validation_candidates_open = true;
-                                        } else if self.validation_candidates_open
-                                            && has_candidate_rule
-                                        {
-                                            let candidates = candidates.unwrap_or_default();
-                                            if down {
-                                                self.validation_candidate_index = self
-                                                    .validation_candidate_index
-                                                    .saturating_add(1)
-                                                    .min(candidates.len().saturating_sub(1));
-                                            } else if up {
-                                                self.validation_candidate_index = self
-                                                    .validation_candidate_index
-                                                    .saturating_sub(1);
-                                            }
-                                            if enter {
-                                                if let Some(candidate) =
-                                                    candidates.get(self.validation_candidate_index)
-                                                {
-                                                    commit_value = Some((
-                                                        row,
-                                                        column,
-                                                        candidate.clone(),
-                                                        false,
-                                                    ));
-                                                    self.editing = false;
-                                                    self.validation_candidates_open = false;
-                                                }
-                                            } else if tab {
-                                                let selected = candidates
-                                                    .get(self.validation_candidate_index)
-                                                    .cloned()
-                                                    .unwrap_or_else(|| self.edit_value.clone());
-                                                commit_value = Some((row, column, selected, true));
-                                                self.editing = false;
-                                                self.validation_candidates_open = false;
-                                            } else if escape {
-                                                self.validation_candidates_open = false;
-                                            }
-                                        } else if enter || tab {
-                                            commit_value =
-                                                Some((row, column, self.edit_value.clone(), tab));
-                                            self.editing = false;
-                                            self.validation_candidates_open = false;
-                                        } else if escape {
-                                            self.editing = false;
-                                            self.validation_candidates_open = false;
-                                        }
-                                    } else {
-                                        if let Some(value) = value {
-                                            let response = ui.add_sized(
-                                                [CELL_WIDTH, ROW_HEIGHT],
-                                                egui::Button::new(value).selected(selected),
-                                            );
-                                            if response.clicked() {
-                                                let extend =
-                                                    ui.input(|input| input.modifiers.shift);
-                                                update_selection(
-                                                    &mut self.selection,
-                                                    &mut self.selection_anchor,
-                                                    &mut self.reference_input,
-                                                    &mut self.editing,
-                                                    reference,
-                                                    extend,
-                                                    (row_count, column_count),
-                                                );
-                                            }
-                                            if response.double_clicked() {
-                                                update_selection(
-                                                    &mut self.selection,
-                                                    &mut self.selection_anchor,
-                                                    &mut self.reference_input,
-                                                    &mut self.editing,
-                                                    reference,
-                                                    false,
-                                                    (row_count, column_count),
-                                                );
-                                                self.edit_value = value.to_owned();
-                                                self.editing = true;
-                                                self.validation_candidates_open = false;
-                                                self.validation_candidate_index = document
-                                                    .allowed_values_for_column(column)
-                                                    .and_then(|values| {
-                                                        values.iter().position(|candidate| {
-                                                            candidate == value
-                                                        })
-                                                    })
-                                                    .unwrap_or(0);
-                                            }
-                                        } else {
-                                            ui.add_enabled_ui(false, |ui| {
-                                                ui.add_sized(
-                                                    [CELL_WIDTH, ROW_HEIGHT],
-                                                    egui::Button::new(""),
-                                                );
-                                            });
-                                        }
+                                        open_clicked = true;
                                     }
+                                });
+
+                                let (alt_down, down, up, enter, escape, tab) = ui.input(|input| {
+                                    (
+                                        input.modifiers.alt
+                                            && input.key_pressed(egui::Key::ArrowDown),
+                                        input.key_pressed(egui::Key::ArrowDown),
+                                        input.key_pressed(egui::Key::ArrowUp),
+                                        input.key_pressed(egui::Key::Enter),
+                                        input.key_pressed(egui::Key::Escape),
+                                        input.key_pressed(egui::Key::Tab),
+                                    )
+                                });
+                                if open_clicked || has_candidate_rule && alt_down {
+                                    self.validation_candidates_open = true;
+                                } else if self.validation_candidates_open && has_candidate_rule {
+                                    let candidates = candidates.unwrap_or_default();
+                                    if down {
+                                        self.validation_candidate_index = self
+                                            .validation_candidate_index
+                                            .saturating_add(1)
+                                            .min(candidates.len().saturating_sub(1));
+                                    } else if up {
+                                        self.validation_candidate_index =
+                                            self.validation_candidate_index.saturating_sub(1);
+                                    }
+                                    if enter {
+                                        if let Some(candidate) =
+                                            candidates.get(self.validation_candidate_index)
+                                        {
+                                            commit_value =
+                                                Some((row, column, candidate.clone(), false));
+                                            self.editing = false;
+                                            self.validation_candidates_open = false;
+                                        }
+                                    } else if tab {
+                                        let selected = candidates
+                                            .get(self.validation_candidate_index)
+                                            .cloned()
+                                            .unwrap_or_else(|| self.edit_value.clone());
+                                        commit_value = Some((row, column, selected, true));
+                                        self.editing = false;
+                                        self.validation_candidates_open = false;
+                                    } else if escape {
+                                        self.validation_candidates_open = false;
+                                    }
+                                } else if enter || tab {
+                                    commit_value =
+                                        Some((row, column, self.edit_value.clone(), tab));
+                                    self.editing = false;
+                                    self.validation_candidates_open = false;
+                                } else if escape {
+                                    self.editing = false;
+                                    self.validation_candidates_open = false;
                                 }
-                            });
+                            } else {
+                                if let Some(value) = value {
+                                    let response = ui.add_sized([layout.width(column), row_h], {
+                                        let button = egui::Button::new(value).selected(selected);
+                                        if layout.is_wrapped(column) {
+                                            button.wrap()
+                                        } else {
+                                            button
+                                        }
+                                    });
+                                    if response.clicked() {
+                                        let extend = ui.input(|input| input.modifiers.shift);
+                                        update_selection(
+                                            &mut self.selection,
+                                            &mut self.selection_anchor,
+                                            &mut self.reference_input,
+                                            &mut self.editing,
+                                            reference,
+                                            extend,
+                                            (row_count, column_count),
+                                        );
+                                    }
+                                    if response.double_clicked() {
+                                        update_selection(
+                                            &mut self.selection,
+                                            &mut self.selection_anchor,
+                                            &mut self.reference_input,
+                                            &mut self.editing,
+                                            reference,
+                                            false,
+                                            (row_count, column_count),
+                                        );
+                                        self.edit_value = value.to_owned();
+                                        self.editing = true;
+                                        self.validation_candidates_open = false;
+                                        self.validation_candidate_index = document
+                                            .allowed_values_for_column(column)
+                                            .and_then(|values| {
+                                                values
+                                                    .iter()
+                                                    .position(|candidate| candidate == value)
+                                            })
+                                            .unwrap_or(0);
+                                    }
+                                } else {
+                                    ui.add_enabled_ui(false, |ui| {
+                                        ui.add_sized(
+                                            [layout.width(column), row_h],
+                                            egui::Button::new(""),
+                                        );
+                                    });
+                                }
+                            }
                         }
                     });
+                };
+                if wrap_active {
+                    // 折り返し中は行ごとに高さが違うため、見える範囲だけを自前で選んで描く
+                    let spacing = ui.spacing().item_spacing.y;
+                    egui::ScrollArea::vertical()
+                        .id_salt("table_grid_vertical")
+                        .auto_shrink([false, false])
+                        .show_viewport(ui, |ui, viewport| {
+                            let (first, last, top, bottom) = super::column_layout::visible_span(
+                                &heights,
+                                spacing,
+                                viewport.min.y,
+                                viewport.max.y,
+                            );
+                            ui.add_space(top);
+                            for (display_row, height) in
+                                heights.iter().enumerate().take(last).skip(first)
+                            {
+                                render_row(ui, display_row, *height);
+                            }
+                            ui.add_space(bottom);
+                        });
+                } else {
+                    egui::ScrollArea::vertical()
+                        .id_salt("table_grid_vertical")
+                        .auto_shrink([false, false])
+                        .show_rows(ui, ROW_HEIGHT, display_rows, |ui, visible_rows| {
+                            for display_row in visible_rows {
+                                render_row(ui, display_row, ROW_HEIGHT);
+                            }
+                        });
+                }
             });
 
         if self.editing && self.validation_candidates_open {

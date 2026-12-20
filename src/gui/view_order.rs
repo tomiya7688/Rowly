@@ -33,6 +33,7 @@ pub enum ViewSortDirection {
 /// mapped: 対応表を使うか（並べ替えか絞り込みが有効）。有効なら全行が隠れても空の表を使う
 /// total_rows: 絞り込み前のデータ行数（状態表示用）
 /// popup: 開いている絞り込みポップアップ
+/// layout: 列ごとの表示幅と折り返し（表示だけの状態。CSVには書かない）
 /// ]
 /// 補足: [
 /// CSV文書は一切変更しない。文書を読むだけである
@@ -47,6 +48,7 @@ pub struct ViewOrderState {
     mapped: bool,
     total_rows: usize,
     popup: Option<FilterPopup>,
+    layout: super::column_layout::ColumnLayout,
 }
 
 /// ```text
@@ -65,6 +67,30 @@ pub struct FilterPopup {
 }
 
 impl ViewOrderState {
+    /// ```text
+    /// 責務: [
+    /// layout: 列幅と折り返しの状態を読み取り専用で返す
+    /// ]
+    /// 戻り値: [
+    /// &ColumnLayout: 列幅と折り返しの状態
+    /// ]
+    /// ```
+    pub fn layout(&self) -> &super::column_layout::ColumnLayout {
+        &self.layout
+    }
+
+    /// ```text
+    /// 責務: [
+    /// layout_mut: 列幅と折り返しの状態を更新用に返す
+    /// ]
+    /// 戻り値: [
+    /// &mut ColumnLayout: 列幅と折り返しの状態。文書は変更しない
+    /// ]
+    /// ```
+    pub fn layout_mut(&mut self) -> &mut super::column_layout::ColumnLayout {
+        &mut self.layout
+    }
+
     /// ```text
     /// 責務: [
     /// view_sort: 現在の表示並べ替えを返す

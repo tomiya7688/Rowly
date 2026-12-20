@@ -58,6 +58,8 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("filter.ok", "확인"),
     ("filter.clear", "해제"),
     ("filter.close", "닫기"),
+    ("table.wrap.column", "이 열의 텍스트 줄바꿈"),
+    ("table.wrap.all", "모든 열의 텍스트 줄바꿈"),
     ("status.open_csv", "CSV 파일을 열어 주세요"),
     ("status.no_csv_apply", "적용할 CSV가 없습니다"),
     ("status.code_applied", "코드 변경을 적용했습니다"),

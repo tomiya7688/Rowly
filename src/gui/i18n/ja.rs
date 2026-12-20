@@ -58,6 +58,8 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("filter.ok", "OK"),
     ("filter.clear", "解除"),
     ("filter.close", "閉じる"),
+    ("table.wrap.column", "この列を折り返す"),
+    ("table.wrap.all", "全列を折り返す"),
     ("status.open_csv", "CSV ファイルを開いてください"),
     ("status.no_csv_apply", "適用する CSV がありません"),
     ("status.code_applied", "コードの変更を適用しました"),

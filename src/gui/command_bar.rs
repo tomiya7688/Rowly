@@ -88,6 +88,18 @@ impl RowlyApp {
                         self.history_panel_open = !self.history_panel_open;
                         ui.close_menu();
                     }
+                    // 形式を選んで貼り付け（Registryのedit.paste_formatと同じ操作）
+                    if ui
+                        .add_enabled(
+                            self.document.is_some(),
+                            egui::Button::new(self.t("menu.edit.paste_format"))
+                                .shortcut_text(core_key_hint(CoreCommand::PasteFormat, alt_held)),
+                        )
+                        .clicked()
+                    {
+                        self.request_paste_format(ctx);
+                        ui.close_menu();
+                    }
                 });
                 ui.menu_button(self.t("menu.formulas"), |ui| {
                     let has_document = self.document.is_some();

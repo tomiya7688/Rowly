@@ -593,7 +593,8 @@ impl RowlyApp {
         if copy {
             self.copy_selected_csv_values(ctx);
         } else if let Some(text) = paste_text {
-            self.paste_csv_values(&text);
+            // Ctrl+Shift+Vは形式を選んで貼り付ける確認画面へ回す。
+            self.route_paste_text(text, extend);
         } else if undo {
             self.undo();
         } else if redo {

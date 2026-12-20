@@ -271,6 +271,21 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "command.history.description",
         "Opens the history list and returns to the chosen point using the existing Undo.",
     ),
+    ("menu.edit.paste_format", "Paste special"),
+    ("command.paste_format.name", "Paste special"),
+    (
+        "command.paste_format.description",
+        "Choose the paste format (raw value or as displayed) and confirm the number of cells before pasting.",
+    ),
+    ("paste_format.title", "Paste format"),
+    ("paste_format.raw", "Raw value (as in the CSV)"),
+    (
+        "paste_format.displayed",
+        "As displayed (apply the column display format)",
+    ),
+    ("paste_format.count", "{count} cell(s) will be written."),
+    ("paste_format.apply", "Paste"),
+    ("paste_format.cancel", "Cancel"),
     ("help.doc.reference", "DSL grammar reference"),
     ("help.doc.tutorial", "DSL tutorial"),
     (

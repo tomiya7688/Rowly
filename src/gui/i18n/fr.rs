@@ -307,6 +307,21 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "command.history.description",
         "Ouvre la liste de l'historique et revient au point choisi avec l'annulation existante.",
     ),
+    ("menu.edit.paste_format", "Collage spécial"),
+    ("command.paste_format.name", "Collage spécial"),
+    (
+        "command.paste_format.description",
+        "Choisit le format de collage (valeur brute ou telle qu'affichée) et confirme le nombre de cellules avant de coller.",
+    ),
+    ("paste_format.title", "Format de collage"),
+    ("paste_format.raw", "Valeur brute (comme dans le CSV)"),
+    (
+        "paste_format.displayed",
+        "Telle qu'affichée (appliquer le format de la colonne)",
+    ),
+    ("paste_format.count", "{count} cellule(s) seront écrites."),
+    ("paste_format.apply", "Coller"),
+    ("paste_format.cancel", "Annuler"),
     ("help.doc.reference", "Référence de la grammaire DSL"),
     ("help.doc.tutorial", "Tutoriel DSL"),
     (

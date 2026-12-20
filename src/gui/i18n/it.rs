@@ -307,6 +307,21 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "command.history.description",
         "Apre l'elenco della cronologia e torna al punto scelto con l'annullamento esistente.",
     ),
+    ("menu.edit.paste_format", "Incolla speciale"),
+    ("command.paste_format.name", "Incolla speciale"),
+    (
+        "command.paste_format.description",
+        "Sceglie il formato di incollaggio (valore grezzo o come visualizzato) e conferma il numero di celle prima di incollare.",
+    ),
+    ("paste_format.title", "Formato di incollaggio"),
+    ("paste_format.raw", "Valore grezzo (come nel CSV)"),
+    (
+        "paste_format.displayed",
+        "Come visualizzato (applica il formato della colonna)",
+    ),
+    ("paste_format.count", "Verranno scritte {count} celle."),
+    ("paste_format.apply", "Incolla"),
+    ("paste_format.cancel", "Annulla"),
     ("help.doc.reference", "Riferimento della grammatica DSL"),
     ("help.doc.tutorial", "Tutorial DSL"),
     (

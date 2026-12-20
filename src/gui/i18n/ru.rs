@@ -298,6 +298,21 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "command.history.description",
         "Открывает список истории и возвращает к выбранной точке через существующую отмену.",
     ),
+    ("menu.edit.paste_format", "Специальная вставка"),
+    ("command.paste_format.name", "Специальная вставка"),
+    (
+        "command.paste_format.description",
+        "Выбирает формат вставки (исходное значение или как показано) и показывает число ячеек перед вставкой.",
+    ),
+    ("paste_format.title", "Формат вставки"),
+    ("paste_format.raw", "Исходное значение (как в CSV)"),
+    (
+        "paste_format.displayed",
+        "Как показано (применить формат столбца)",
+    ),
+    ("paste_format.count", "Будет записано ячеек: {count}."),
+    ("paste_format.apply", "Вставить"),
+    ("paste_format.cancel", "Отмена"),
     ("help.doc.reference", "Справочник по грамматике DSL"),
     ("help.doc.tutorial", "Руководство по DSL"),
     (

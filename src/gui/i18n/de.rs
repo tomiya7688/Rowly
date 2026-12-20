@@ -307,6 +307,21 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "command.history.description",
         "Öffnet die Verlaufsliste und geht mit dem vorhandenen Rückgängig zum gewählten Zeitpunkt zurück.",
     ),
+    ("menu.edit.paste_format", "Inhalte einfügen"),
+    ("command.paste_format.name", "Inhalte einfügen"),
+    (
+        "command.paste_format.description",
+        "Wählt das Einfügeformat (Rohwert oder wie angezeigt) und zeigt vor dem Einfügen die Zellenanzahl.",
+    ),
+    ("paste_format.title", "Einfügeformat"),
+    ("paste_format.raw", "Rohwert (wie in der CSV)"),
+    (
+        "paste_format.displayed",
+        "Wie angezeigt (Anzeigeformat der Spalte anwenden)",
+    ),
+    ("paste_format.count", "{count} Zelle(n) werden geschrieben."),
+    ("paste_format.apply", "Einfügen"),
+    ("paste_format.cancel", "Abbrechen"),
     ("help.doc.reference", "DSL-Grammatikreferenz"),
     ("help.doc.tutorial", "DSL-Tutorial"),
     (

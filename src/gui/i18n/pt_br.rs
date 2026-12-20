@@ -301,6 +301,21 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "command.history.description",
         "Abre a lista do histórico e volta ao ponto escolhido com o Desfazer existente.",
     ),
+    ("menu.edit.paste_format", "Colar especial"),
+    ("command.paste_format.name", "Colar especial"),
+    (
+        "command.paste_format.description",
+        "Escolhe o formato de colagem (valor bruto ou como exibido) e confirma o número de células antes de colar.",
+    ),
+    ("paste_format.title", "Formato de colagem"),
+    ("paste_format.raw", "Valor bruto (como no CSV)"),
+    (
+        "paste_format.displayed",
+        "Como exibido (aplicar o formato da coluna)",
+    ),
+    ("paste_format.count", "{count} célula(s) serão gravadas."),
+    ("paste_format.apply", "Colar"),
+    ("paste_format.cancel", "Cancelar"),
     ("help.doc.reference", "Referência da gramática DSL"),
     ("help.doc.tutorial", "Tutorial de DSL"),
     (

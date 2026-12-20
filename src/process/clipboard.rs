@@ -1,6 +1,18 @@
 use csv::{ReaderBuilder, Terminator, WriterBuilder};
 
+use super::display_format::NoCustomFormats;
+use super::display_settings::ResolvedDisplay;
 use super::{CellRange, CellRef, CsvDocument, DocumentError};
+
+// {
+//   責務: [PasteFormat: 貼り付けで書き込む値の形式を表す。],
+//   フィールド: [Raw: clipboardの値をそのまま書き込む（既定）。 Displayed: 貼り付け先の列の表示書式を適用した表示どおりの文字を書き込む。]
+// }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PasteFormat {
+    Raw,
+    Displayed,
+}
 
 impl CsvDocument {
     // {
@@ -48,8 +60,24 @@ impl CsvDocument {
         start: CellRef,
         text: &str,
     ) -> Result<Vec<CellRef>, DocumentError> {
-        let pasted_rows = parse_clipboard_tsv(text)?;
-        let changes = collect_clipboard_changes(self, start, pasted_rows)?;
+        self.paste_tsv_formatted(start, text, PasteFormat::Raw, None)
+    }
+
+    // {
+    //   責務: [paste_tsv_formatted: 形式を選んでclipboardのTSV値を既存CSV cellへ一括適用する。],
+    //   処理: [Rawは値をそのまま、Displayedは貼り付け先の列の表示書式を適用した文字へ変えて、paste_tsv_valuesと同じ検証・置換で書き込む。],
+    //   引数: [self: 更新対象のCSV document, start: 貼り付け先の左上cell, text: TSV文字列, format: 書き込む値の形式, display: Displayedで使う解決済みの表示設定（Rawでは参照しない。Noneなら書式なし）。],
+    //   戻り値: [Result<Vec<CellRef>, DocumentError>: 変更cell一覧、または解析・範囲・検証エラー。],
+    //   副作用: [成功時の全変更を一つのUndo単位として記録する。失敗時はCSVと履歴を保つ。]
+    // }
+    pub fn paste_tsv_formatted(
+        &mut self,
+        start: CellRef,
+        text: &str,
+        format: PasteFormat,
+        display: Option<&ResolvedDisplay>,
+    ) -> Result<Vec<CellRef>, DocumentError> {
+        let changes = self.plan_paste_changes(start, text, format, display)?;
         if changes.is_empty() {
             return Ok(Vec::new());
         }
@@ -64,6 +92,48 @@ impl CsvDocument {
         }
         self.replace_contents(rows)?;
         Ok(changed_cells)
+    }
+
+    // {
+    //   責務: [count_paste_changes: 形式を選んだ貼り付けで書き込まれるcell数を、documentを変更せずに数える。],
+    //   処理: [貼り付けと同じ解析・形式変換・範囲確認を行い、値が変わるcellの数だけを返す。],
+    //   引数: [self: 貼り付け先のCSV document, start: 左上cell, text: TSV文字列, format: 書き込む値の形式, display: 解決済みの表示設定。],
+    //   戻り値: [Result<usize, DocumentError>: 書き込むcell数、または解析・範囲エラー。]
+    // }
+    pub fn count_paste_changes(
+        &self,
+        start: CellRef,
+        text: &str,
+        format: PasteFormat,
+        display: Option<&ResolvedDisplay>,
+    ) -> Result<usize, DocumentError> {
+        Ok(self.plan_paste_changes(start, text, format, display)?.len())
+    }
+
+    // {
+    //   責務: [plan_paste_changes: TSVを解析し、形式を適用して、値が変わる既存cellだけを集める。],
+    //   処理: [Displayedでは各値へ貼り付け先の列の表示書式を適用し、その後に共通の範囲確認を行う。],
+    //   引数: [self: 読み取り専用の貼り付け先, start: 左上cell, text: TSV文字列, format: 値の形式, display: 解決済みの表示設定。],
+    //   戻り値: [Result<Vec<(CellRef, String)>, DocumentError>: cellと新値の組、または解析・範囲エラー。]
+    // }
+    fn plan_paste_changes(
+        &self,
+        start: CellRef,
+        text: &str,
+        format: PasteFormat,
+        display: Option<&ResolvedDisplay>,
+    ) -> Result<Vec<(CellRef, String)>, DocumentError> {
+        let mut pasted_rows = parse_clipboard_tsv(text)?;
+        if let (PasteFormat::Displayed, Some(display)) = (format, display) {
+            // 既存の表示整形を再利用し、貼り付け先の列ごとに表示と同じ文字へ変える。
+            for pasted_row in &mut pasted_rows {
+                for (offset, value) in pasted_row.iter_mut().enumerate() {
+                    let column = start.column().saturating_add(offset);
+                    *value = display.format_column(column, value, &NoCustomFormats);
+                }
+            }
+        }
+        collect_clipboard_changes(self, start, pasted_rows)
     }
 }
 

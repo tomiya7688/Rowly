@@ -2,6 +2,9 @@ use eframe::egui;
 
 use super::{Language, tr};
 
+#[path = "gui_help_shortcuts.rs"]
+mod shortcuts;
+
 /// {
 ///   責務: [HelpDocument: viewerで表示できる文書の種類を識別し、対応する見出し・file・sourceを返す。]
 ///   選択肢: [Reference: DSL文法。 Tutorial: DSL手順。 Bindings: 変数・定数規則。 StandardLibrary: 標準関数。]
@@ -174,26 +177,89 @@ impl HelpPage {
     }
 }
 
+// {
+//   責務: [READING_WIDTH: 本文・一覧の最大幅（約72文字相当）をpxで定める。]
+// }
+const READING_WIDTH: f32 = 640.0;
+
+// {
+//   責務: [NAVIGATION_WIDTH: 左列（見出しツリー）の固定幅をpxで定める。]
+// }
+const NAVIGATION_WIDTH: f32 = 240.0;
+
+// {
+//   責務: [SEARCH_RESULT_LIMIT: 検索結果として一度に並べる見出しの最大件数を定める。]
+// }
+const SEARCH_RESULT_LIMIT: usize = 50;
+
+// {
+//   責務: [COMMON_TASKS: 「よくある作業」の6件を、作業名の翻訳キー・文書・移動先anchor（先頭が遷移先）で定義する。]
+//   補足: [anchorが空文字の場合は文書の先頭見出しへ移動する。]
+// }
+const COMMON_TASKS: [(&str, HelpDocument, &[&str]); 6] = [
+    ("help.task.formula", HelpDocument::Reference, &["source"]),
+    ("help.task.cells", HelpDocument::Reference, &["cells"]),
+    ("help.task.size", HelpDocument::Reference, &["dimensions"]),
+    ("help.task.flow", HelpDocument::Reference, &["if", "for"]),
+    (
+        "help.task.function",
+        HelpDocument::Reference,
+        &["functions", "classes"],
+    ),
+    ("help.task.tutorial", HelpDocument::Tutorial, &[""]),
+];
+
+// {
+//   責務: [HelpView: ヘルプ本文領域に何を出すかを区別する。]
+//   選択肢: [Landing: 検索が空の初期表示（ショートカット一覧への入口とよくある作業）。 Shortcuts: ショートカット一覧。 Document: 選択中のMarkdown文書。]
+// }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum HelpView {
+    Landing,
+    Shortcuts,
+    Document,
+}
+
+// {
+//   責務: [HelpAction: 本文領域の操作がviewerへ要求する状態変更を表す。]
+//   選択肢: [Open: 文書の見出しへ移動。 Shortcuts: ショートカット一覧を開く。]
+// }
+enum HelpAction {
+    Open(HelpTarget),
+    Shortcuts,
+}
+
+// {
+//   責務: [SearchHit: 検索に一致した見出し1件の文書・anchor・表示名を保持する。]
+//   フィールド: [document: 文書種別。 anchor: 見出しanchor。 title: 見出し名。]
+// }
+struct SearchHit {
+    document: HelpDocument,
+    anchor: String,
+    title: String,
+}
+
 /// {
-///   責務: [HelpViewer: DSL文書のnavigation・見出し検索・本文表示・内部link移動状態を管理する。]
-///   フィールド: [pages: 解析済み文書。 pages_language: pagesを構築した言語。 active_document: 表示中文書。 selected_anchor: 選択見出し。 heading_filter: 見出し検索入力。 pending_scroll: 次回表示時に移動するanchor。]
+///   責務: [HelpViewer: ヘルプの検索・文書切り替え・見出しツリー・本文表示・内部link移動状態を管理する。]
+///   フィールド: [pages: 解析済み文書。 pages_language: pagesを構築した言語。 view: 本文領域の表示種別。 active_document: 表示中文書。 selected_anchor: 選択見出し。 query: 最上段の検索入力。 pending_scroll: 次回表示時に移動するanchor。]
 /// }
 #[derive(Debug)]
 pub struct HelpViewer {
     pages: Vec<HelpPage>,
     pages_language: Language,
+    view: HelpView,
     active_document: HelpDocument,
     selected_anchor: String,
-    heading_filter: String,
+    query: String,
     pending_scroll: Option<String>,
 }
 
 impl Default for HelpViewer {
     // {
-    //   責務: [default: 全help文書を読み込み、referenceの先頭sectionを表示する初期viewerを作る。]
-    //   処理: [日本語でHelpDocument::ALLからpageを構築し、active documentのfirst anchorを選択する。言語はshowで切り替わる。]
+    //   責務: [default: 全help文書を読み込み、初期表示（入口画面）のviewerを作る。]
+    //   処理: [日本語でHelpDocument::ALLからpageを構築し、referenceの先頭sectionを選択状態にする。言語はshowで切り替わる。]
     //   引数: []
-    //   戻り値: [HelpViewer: referenceを初期表示するviewer state。]
+    //   戻り値: [HelpViewer: 入口画面を初期表示するviewer state。]
     // }
     fn default() -> Self {
         let pages = build_pages(Language::Ja);
@@ -205,9 +271,10 @@ impl Default for HelpViewer {
         Self {
             pages,
             pages_language: Language::Ja,
+            view: HelpView::Landing,
             active_document,
             selected_anchor,
-            heading_filter: String::new(),
+            query: String::new(),
             pending_scroll: None,
         }
     }
@@ -237,7 +304,7 @@ impl HelpViewer {
 
     /// {
     ///   責務: [open: 指定targetへviewerのactive documentと見出し選択を移す。]
-    ///   処理: [文書内でanchorまたはslug化したheading名を解決し、見つからない場合は先頭anchorを選ぶ。どのtargetでも検索filterをclearする。]
+    ///   処理: [文書内でanchorまたはslug化したheading名を解決し、見つからない場合は先頭anchorを選ぶ。本文表示へ切り替え、どのtargetでも検索入力をclearする。]
     ///   引数: [self: 更新対象のviewer state。 target: 開く文書と開始位置。]
     ///   戻り値: [(): 選択位置と次回scroll先を更新する。]
     /// }
@@ -249,162 +316,181 @@ impl HelpViewer {
             .to_owned();
         self.active_document = target.document;
         self.selected_anchor.clone_from(&anchor);
-        self.heading_filter.clear();
+        self.query.clear();
+        self.view = HelpView::Document;
         self.pending_scroll = Some(anchor);
     }
 
     /// {
-    ///   責務: [show: help navigationと選択文書のMarkdown内容をeguiへ描画する。]
-    ///   処理: [document・見出しfilter・anchorを編集可能にし、navigation・section scroll・内部link移動を処理する。]
-    ///   引数: [self: 文書・selection・filter・scroll stateを保持するviewer。 ctx: 表示用egui context。 language: 固定文言の表示言語。]
+    ///   責務: [show: ヘルプ画面（検索欄・文書切り替え・見出しツリー・本文）をeguiへ描画する。]
+    ///   処理: [最上段・左列・本文の順に描画し、操作に応じてviewer stateを更新する。]
+    ///   引数: [self: 文書・選択・検索・scroll stateを保持するviewer。 ctx: 表示用egui context。 language: 固定文言の表示言語。]
     ///   戻り値: [bool: worksheetへ戻る操作が選択された場合true。]
-    ///   副作用: [navigation選択と内部link操作に応じてviewer stateを更新する。]
+    ///   副作用: [検索入力・文書選択・内部link操作に応じてviewer stateを更新する。]
     /// }
     pub fn show(&mut self, ctx: &egui::Context, language: Language) -> bool {
         self.set_language(language);
+        let pending = self.pending_scroll.take();
+        self.show_top_panel(ctx, language);
+        if self.show_navigation(ctx, language, pending.as_deref()) {
+            return true;
+        }
+        self.show_content(ctx, language, pending.as_deref());
+        false
+    }
+
+    // {
+    //   責務: [show_top_panel: 最上段の検索欄と、右側の文書分割ボタン（先頭がショートカット一覧）を描画する。]
+    //   処理: [右から左の配置で分割ボタンを置き、残り幅すべてを検索欄に使う。]
+    //   引数: [self: 検索入力と文書選択を更新するviewer。 ctx: egui context。 language: 表示言語。]
+    //   戻り値: [(): 検索入力と文書選択を更新する。]
+    // }
+    fn show_top_panel(&mut self, ctx: &egui::Context, language: Language) {
+        let mut requested_document = None;
+        let mut shortcuts_requested = false;
+        egui::TopBottomPanel::top("help_top").show(ctx, |ui| {
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    for document in HelpDocument::PRIMARY.into_iter().rev() {
+                        let selected =
+                            self.view == HelpView::Document && self.active_document == document;
+                        if ui
+                            .selectable_label(selected, document.title(language))
+                            .clicked()
+                        {
+                            requested_document = Some(document);
+                        }
+                    }
+                    let selected = self.view == HelpView::Shortcuts;
+                    if ui
+                        .selectable_label(selected, tr(language, "help.doc.shortcuts"))
+                        .clicked()
+                    {
+                        shortcuts_requested = true;
+                    }
+                    ui.add_space(8.0);
+                    ui.add_sized(
+                        [ui.available_width(), 26.0],
+                        egui::TextEdit::singleline(&mut self.query)
+                            .hint_text(tr(language, "help.search_hint")),
+                    );
+                });
+            });
+            ui.add_space(6.0);
+        });
+        if shortcuts_requested {
+            self.view = HelpView::Shortcuts;
+        } else if let Some(document) = requested_document {
+            self.open(HelpTarget::new(document, ""));
+        }
+    }
+
+    // {
+    //   責務: [show_navigation: 左列（固定幅）に見出しツリー・関連文書・戻るボタンを描画する。]
+    //   処理: [下端へ戻るボタンと関連文書（最大2件）を置き、残りに選択文書の見出しだけをツリーで出す。検索入力で一致した見出しへ絞り、選択見出しが画面内に入るようscrollする。ショートカット一覧の表示中はツリーを出さない。]
+    //   引数: [self: viewer。 ctx: egui context。 language: 表示言語。 pending: 画面内へ移したいanchor。]
+    //   戻り値: [bool: ワークシートへ戻る操作が選ばれたらtrue。]
+    // }
+    fn show_navigation(
+        &mut self,
+        ctx: &egui::Context,
+        language: Language,
+        pending: Option<&str>,
+    ) -> bool {
         let mut close_requested = false;
         let mut requested_document = None;
         let mut requested_anchor = None;
+        let view = self.view;
         let current_document = self.active_document;
-        let mut filter = self.heading_filter.clone();
-        let mut selected_anchor = self.selected_anchor.clone();
-        let headings = self
-            .page(current_document)
-            .sections
-            .iter()
-            .map(|section| (section.anchor.clone(), section.title.clone(), section.level))
-            .collect::<Vec<_>>();
-
+        let selected_anchor = self.selected_anchor.clone();
+        let sections = &self.page(current_document).sections;
+        let query = self.query.to_lowercase();
         egui::SidePanel::left("help_navigation")
-            .default_width(265.0)
+            .exact_width(NAVIGATION_WIDTH)
+            .resizable(false)
             .show(ctx, |ui| {
-                ui.heading(tr(language, "help.title"));
-                ui.horizontal_wrapped(|ui| {
-                    for document in HelpDocument::PRIMARY {
+                ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+                    if ui.button(tr(language, "help.back_to_worksheet")).clicked() {
+                        close_requested = true;
+                    }
+                    ui.separator();
+                    for document in [HelpDocument::StandardLibrary, HelpDocument::Bindings] {
+                        let selected = view == HelpView::Document && current_document == document;
                         if ui
-                            .selectable_label(
-                                current_document == document,
-                                document.title(language),
-                            )
+                            .selectable_label(selected, document.title(language))
                             .clicked()
                         {
                             requested_document = Some(document);
                         }
                     }
-                });
-                ui.collapsing(tr(language, "help.related_docs"), |ui| {
-                    for document in [HelpDocument::Bindings, HelpDocument::StandardLibrary] {
-                        if ui
-                            .selectable_label(
-                                current_document == document,
-                                document.title(language),
-                            )
-                            .clicked()
-                        {
-                            requested_document = Some(document);
-                        }
+                    ui.separator();
+                    if view == HelpView::Shortcuts {
+                        return;
                     }
-                });
-                ui.separator();
-                ui.label(tr(language, "help.filter_label"));
-                ui.add(
-                    egui::TextEdit::singleline(&mut filter)
-                        .hint_text(tr(language, "help.filter_hint"))
-                        .desired_width(f32::INFINITY),
-                );
-                ui.separator();
-                egui::ScrollArea::vertical()
-                    .id_salt("help_heading_list")
-                    .show(ui, |ui| {
-                        for (anchor, title, level) in &headings {
-                            if !filter.is_empty()
-                                && !title.to_lowercase().contains(&filter.to_lowercase())
-                                && !anchor.to_lowercase().contains(&filter.to_lowercase())
-                            {
-                                continue;
-                            }
-                            ui.horizontal(|ui| {
-                                ui.add_space((level.saturating_sub(1) * 12) as f32);
-                                if ui
-                                    .selectable_label(selected_anchor == *anchor, title)
-                                    .clicked()
-                                {
-                                    selected_anchor.clone_from(anchor);
-                                    requested_anchor = Some(anchor.clone());
+                    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                        egui::ScrollArea::vertical()
+                            .id_salt("help_heading_list")
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                for section in sections {
+                                    if !section_matches(section, &query) {
+                                        continue;
+                                    }
+                                    let indent = " ".repeat(section.level.saturating_sub(1) * 2);
+                                    let highlighted = view == HelpView::Document
+                                        && selected_anchor == section.anchor;
+                                    let response = ui.selectable_label(
+                                        highlighted,
+                                        format!("{indent}{}", section.title),
+                                    );
+                                    if pending == Some(section.anchor.as_str()) {
+                                        response.scroll_to_me(None);
+                                    }
+                                    if response.clicked() {
+                                        requested_anchor = Some(section.anchor.clone());
+                                    }
                                 }
                             });
-                        }
                     });
-                ui.separator();
-                if ui.button(tr(language, "help.back_to_worksheet")).clicked() {
-                    close_requested = true;
-                }
-            });
-
-        self.heading_filter = filter;
-        if let Some(document) = requested_document {
-            let first_anchor = self.page(document).first_anchor().to_owned();
-            self.active_document = document;
-            selected_anchor.clone_from(&first_anchor);
-            self.pending_scroll = Some(first_anchor);
-            self.heading_filter.clear();
-        } else if let Some(anchor) = requested_anchor {
-            self.pending_scroll = Some(anchor);
-        }
-        self.selected_anchor = selected_anchor.clone();
-        if close_requested {
-            return true;
-        }
-
-        let document = self.active_document;
-        let pending_scroll = self.pending_scroll.take();
-        let sections = &self.page(document).sections;
-        let mut linked_target = None;
-        egui::CentralPanel::default().show(ctx, |ui| {
-            ui.horizontal(|ui| {
-                ui.heading(document.title(language));
-                ui.separator();
-                ui.label(format!("{} · #{}", document.file_name(), selected_anchor));
-            });
-            ui.separator();
-            egui::ScrollArea::vertical()
-                .id_salt("help_markdown_content")
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    for section in sections {
-                        let heading_size = match section.level {
-                            1 => 25.0,
-                            2 => 21.0,
-                            3 => 18.0,
-                            _ => 16.0,
-                        };
-                        let heading = ui.add(
-                            egui::Label::new(
-                                egui::RichText::new(&section.title)
-                                    .size(heading_size)
-                                    .strong(),
-                            )
-                            .selectable(false),
-                        );
-                        if pending_scroll.as_deref() == Some(section.anchor.as_str()) {
-                            ui.scroll_to_rect(heading.rect, Some(egui::Align::Min));
-                        }
-                        ui.weak(format!("#{}", section.anchor));
-                        render_markdown_body(
-                            ui,
-                            &section.body,
-                            document,
-                            language,
-                            &mut linked_target,
-                        );
-                        ui.add_space(14.0);
-                    }
                 });
-        });
-        if let Some(target) = linked_target {
-            self.open(target);
+            });
+        if let Some(document) = requested_document {
+            self.open(HelpTarget::new(document, ""));
+        } else if let Some(anchor) = requested_anchor {
+            self.open(HelpTarget::new(current_document, anchor));
         }
-        false
+        close_requested
+    }
+
+    // {
+    //   責務: [show_content: 右列の本文領域を、表示種別に応じて描画する。]
+    //   処理: [ショートカット一覧・入口画面・文書本文のいずれかを描画し、返された操作（見出し移動・一覧を開く）をviewerへ反映する。]
+    //   引数: [self: viewer。 ctx: egui context。 language: 表示言語。 pending: 見出しへ移動するanchor。]
+    //   戻り値: [(): 本文領域を描画し、操作を反映する。]
+    // }
+    fn show_content(&mut self, ctx: &egui::Context, language: Language, pending: Option<&str>) {
+        let mut action = None;
+        egui::CentralPanel::default().show(ctx, |ui| match self.view {
+            HelpView::Shortcuts => render_shortcuts_view(ui, language, &self.query),
+            HelpView::Landing => {
+                action = render_landing(ui, &self.pages, language, &self.query);
+            }
+            HelpView::Document if !self.query.trim().is_empty() => {
+                action = render_search_results(ui, &self.pages, language, &self.query);
+            }
+            HelpView::Document => {
+                let page = self.page(self.active_document);
+                action = render_document_view(ui, page, language, &self.selected_anchor, pending)
+                    .map(HelpAction::Open);
+            }
+        });
+        match action {
+            Some(HelpAction::Open(target)) => self.open(target),
+            Some(HelpAction::Shortcuts) => self.view = HelpView::Shortcuts,
+            None => {}
+        }
     }
 
     // {
@@ -419,6 +505,244 @@ impl HelpViewer {
             .find(|page| page.document == document)
             .expect("all help documents are loaded")
     }
+}
+
+// {
+//   責務: [section_matches: 見出し名・anchor・本文のいずれかが検索語を含むか判定する。]
+//   引数: [section: 判定対象。 query_lower: 小文字化済みの検索語。空なら常に一致。]
+//   戻り値: [bool: 一致すればtrue。]
+// }
+fn section_matches(section: &HelpSection, query_lower: &str) -> bool {
+    let query = query_lower.trim();
+    query.is_empty()
+        || section.title.to_lowercase().contains(query)
+        || section.anchor.to_lowercase().contains(query)
+        || section.body.to_lowercase().contains(query)
+}
+
+// {
+//   責務: [search_hits: 全文書から検索語に一致する見出しを集める。]
+//   処理: [文書順・見出し順に走査し、SEARCH_RESULT_LIMIT件で打ち切る。]
+//   引数: [pages: 解析済み文書。 query: 検索入力。]
+//   戻り値: [Vec<SearchHit>: 一致した見出し。]
+// }
+fn search_hits(pages: &[HelpPage], query: &str) -> Vec<SearchHit> {
+    let query = query.to_lowercase();
+    pages
+        .iter()
+        .flat_map(|page| {
+            page.sections
+                .iter()
+                .filter(|section| section_matches(section, &query))
+                .map(|section| SearchHit {
+                    document: page.document,
+                    anchor: section.anchor.clone(),
+                    title: section.title.clone(),
+                })
+        })
+        .take(SEARCH_RESULT_LIMIT)
+        .collect()
+}
+
+// {
+//   責務: [with_reading_width: 子要素を最大READING_WIDTHの中央寄せ領域へ描画する。]
+//   引数: [ui: 描画先。 add_contents: 領域内の描画処理。]
+//   戻り値: [(): 左右均等の余白で読みやすい幅に収めて描画する。]
+// }
+fn with_reading_width(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)) {
+    ui.vertical_centered(|ui| {
+        ui.set_max_width(ui.available_width().min(READING_WIDTH));
+        ui.with_layout(egui::Layout::top_down(egui::Align::Min), add_contents);
+    });
+}
+
+// {
+//   責務: [render_shortcuts_view: ショートカット一覧の題名と表を読みやすい幅で描画する。]
+//   引数: [ui: 描画先。 language: 表示言語。 query: 検索入力（表の絞り込みに使う）。]
+//   戻り値: [(): 一覧を描画する。]
+// }
+fn render_shortcuts_view(ui: &mut egui::Ui, language: Language, query: &str) {
+    egui::ScrollArea::vertical()
+        .id_salt("help_shortcuts_content")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            with_reading_width(ui, |ui| {
+                ui.heading(tr(language, "help.doc.shortcuts"));
+                ui.add_space(10.0);
+                shortcuts::render_shortcut_table(ui, language, query);
+            });
+        });
+}
+
+// {
+//   責務: [render_landing: 検索が空なら「ショートカット一覧を開く」と「よくある作業」を、入力があれば検索結果を描画する。]
+//   引数: [ui: 描画先。 pages: 解析済み文書。 language: 表示言語。 query: 検索入力。]
+//   戻り値: [Option<HelpAction>: 選ばれた操作。]
+// }
+fn render_landing(
+    ui: &mut egui::Ui,
+    pages: &[HelpPage],
+    language: Language,
+    query: &str,
+) -> Option<HelpAction> {
+    if !query.trim().is_empty() {
+        return render_search_results(ui, pages, language, query);
+    }
+    let mut action = None;
+    with_reading_width(ui, |ui| {
+        ui.add_space(12.0);
+        let open_shortcuts =
+            egui::Button::new(egui::RichText::new(tr(language, "help.shortcuts.open")).size(20.0))
+                .min_size(egui::vec2(ui.available_width(), 52.0));
+        if ui.add(open_shortcuts).clicked() {
+            action = Some(HelpAction::Shortcuts);
+        }
+        ui.add_space(20.0);
+        ui.heading(tr(language, "help.tasks.title"));
+        ui.add_space(6.0);
+        for (key, document, anchors) in COMMON_TASKS {
+            if let Some(target) = render_task_row(ui, pages, language, key, document, anchors) {
+                action = Some(HelpAction::Open(target));
+            }
+        }
+    });
+    action
+}
+
+// {
+//   責務: [render_task_row: 「よくある作業」の1行（作業名と移動先の見出し）を描画する。]
+//   処理: [移動先anchorを文書内の見出し名へ解決して並べ、作業名のクリックで先頭の移動先を返す。]
+//   引数: [ui: 描画先。 pages: 解析済み文書。 language: 表示言語。 key: 作業名の翻訳キー。 document: 移動先文書。 anchors: 移動先anchor（先頭が遷移先）。]
+//   戻り値: [Option<HelpTarget>: クリックされた場合の移動先。]
+// }
+fn render_task_row(
+    ui: &mut egui::Ui,
+    pages: &[HelpPage],
+    language: Language,
+    key: &str,
+    document: HelpDocument,
+    anchors: &[&str],
+) -> Option<HelpTarget> {
+    let page = pages.iter().find(|page| page.document == document)?;
+    let destinations = anchors
+        .iter()
+        .filter_map(|anchor| {
+            let resolved = if anchor.is_empty() {
+                page.first_anchor()
+            } else {
+                page.anchor_for(anchor)?
+            };
+            page.sections
+                .iter()
+                .find(|section| section.anchor == resolved)
+        })
+        .map(|section| section.title.as_str())
+        .collect::<Vec<_>>()
+        .join(" / ");
+    let mut target = None;
+    ui.horizontal_wrapped(|ui| {
+        if ui
+            .link(egui::RichText::new(tr(language, key)).size(16.0))
+            .clicked()
+        {
+            target = Some(HelpTarget::new(
+                document,
+                anchors.first().copied().unwrap_or(""),
+            ));
+        }
+        ui.weak(format!("› {destinations}"));
+    });
+    target
+}
+
+// {
+//   責務: [render_search_results: 全文書から一致した見出しを「文書名 › 見出し名」の一覧で描画する。]
+//   引数: [ui: 描画先。 pages: 解析済み文書。 language: 表示言語。 query: 検索入力。]
+//   戻り値: [Option<HelpAction>: 選ばれた見出しへの移動。]
+// }
+fn render_search_results(
+    ui: &mut egui::Ui,
+    pages: &[HelpPage],
+    language: Language,
+    query: &str,
+) -> Option<HelpAction> {
+    let hits = search_hits(pages, query);
+    let mut action = None;
+    egui::ScrollArea::vertical()
+        .id_salt("help_search_results")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            with_reading_width(ui, |ui| {
+                if hits.is_empty() {
+                    ui.weak(tr(language, "help.search_empty"));
+                }
+                for hit in hits {
+                    let label = format!("{} › {}", hit.document.title(language), hit.title);
+                    if ui.link(label).clicked() {
+                        action = Some(HelpAction::Open(HelpTarget::new(hit.document, hit.anchor)));
+                    }
+                }
+            });
+        });
+    action
+}
+
+// {
+//   責務: [render_document_view: 「文書名 › 見出し名」のパンくずを固定表示し、その下に文書本文をscroll領域で描画する。]
+//   引数: [ui: 描画先。 page: 表示する文書。 language: 表示言語。 selected_anchor: 選択中の見出し。 pending: 見出しへ移動するanchor。]
+//   戻り値: [Option<HelpTarget>: 本文内のlinkがクリックされた場合の移動先。]
+// }
+fn render_document_view(
+    ui: &mut egui::Ui,
+    page: &HelpPage,
+    language: Language,
+    selected_anchor: &str,
+    pending: Option<&str>,
+) -> Option<HelpTarget> {
+    let heading = page
+        .sections
+        .iter()
+        .find(|section| section.anchor == selected_anchor)
+        .map_or("", |section| section.title.as_str());
+    ui.horizontal(|ui| {
+        ui.label(
+            egui::RichText::new(format!("{} › {heading}", page.document.title(language))).strong(),
+        );
+        ui.weak(format!("#{selected_anchor}"));
+    });
+    ui.separator();
+    let mut linked_target = None;
+    egui::ScrollArea::vertical()
+        .id_salt("help_markdown_content")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            with_reading_width(ui, |ui| {
+                for (index, section) in page.sections.iter().enumerate() {
+                    ui.push_id(("help_section", index), |ui| {
+                        let size = match section.level {
+                            1 => 25.0,
+                            2 => 21.0,
+                            3 => 18.0,
+                            _ => 16.0,
+                        };
+                        let title = egui::RichText::new(&section.title).size(size).strong();
+                        let response = ui.add(egui::Label::new(title).selectable(false));
+                        if pending == Some(section.anchor.as_str()) {
+                            ui.scroll_to_rect(response.rect, Some(egui::Align::Min));
+                        }
+                        render_markdown_body(
+                            ui,
+                            &section.body,
+                            page.document,
+                            language,
+                            &mut linked_target,
+                        );
+                        ui.add_space(14.0);
+                    });
+                }
+            });
+        });
+    linked_target
 }
 
 // {

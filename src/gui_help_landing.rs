@@ -288,3 +288,60 @@ pub(super) fn render_document_view(
         });
     linked_target
 }
+
+// {
+//   責務: [render_topic_nav: 左列へ、上から「ショートカット一覧」「よくある作業」、下端へDSL項目と戻るボタンを描画する。]
+//   処理: [下端の固定パネルにDSL項目（選ぶと文書の先頭へ移動）と戻るボタンを置き、残りの領域に一覧（ショートカット一覧・見出し・COMMON_TASKSの作業名6件）をscroll領域として上から並べる。作業名のクリックで先頭の移動先を返す。]
+//   引数: [ui: 描画先。 pages: 解析済み文書。 language: 表示言語。 view: 現在の表示種別（ショートカット一覧の強調に使う）。]
+//   戻り値: [(Option<HelpAction>, bool): 選ばれた操作（文書見出しへの移動・文書を開く・ショートカット一覧を開く）と、ワークシートへ戻るが押されたらtrue。]
+// }
+pub(super) fn render_topic_nav(
+    ui: &mut egui::Ui,
+    pages: &[HelpPage],
+    language: Language,
+    view: super::HelpView,
+) -> (Option<HelpAction>, bool) {
+    let mut action = None;
+    let mut back_requested = false;
+    // 下端パネルを先に確保し、残りの高さを一覧のscroll領域へ渡す。
+    egui::TopBottomPanel::bottom("help_topic_footer")
+        .resizable(false)
+        .show_inside(ui, |ui| {
+            ui.separator();
+            for document in [HelpDocument::StandardLibrary, HelpDocument::Bindings] {
+                if ui
+                    .selectable_label(false, document.title(language))
+                    .clicked()
+                {
+                    action = Some(HelpAction::Open(HelpTarget::new(document, "")));
+                }
+            }
+            if ui.button(tr(language, "help.back_to_worksheet")).clicked() {
+                back_requested = true;
+            }
+        });
+    egui::ScrollArea::vertical()
+        .id_salt("help_topic_list")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            let selected = view == super::HelpView::Shortcuts;
+            if ui
+                .selectable_label(selected, tr(language, "help.doc.shortcuts"))
+                .clicked()
+            {
+                action = Some(HelpAction::Shortcuts);
+            }
+            ui.separator();
+            ui.strong(tr(language, "help.tasks.title"));
+            for (key, document, anchors) in COMMON_TASKS {
+                if pages.iter().all(|page| page.document != document) {
+                    continue;
+                }
+                if ui.selectable_label(false, tr(language, key)).clicked() {
+                    let anchor = anchors.first().copied().unwrap_or("");
+                    action = Some(HelpAction::Open(HelpTarget::new(document, anchor)));
+                }
+            }
+        });
+    (action, back_requested)
+}

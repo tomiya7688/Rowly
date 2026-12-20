@@ -13,7 +13,7 @@ mod shortcuts;
 
 use landing::{
     HelpAction, render_document_view, render_landing, render_search_results, render_shortcuts_view,
-    section_matches,
+    render_topic_nav, section_matches,
 };
 use parse::{build_pages, parse_sections, slugify};
 
@@ -371,7 +371,7 @@ impl HelpViewer {
 
     // {
     //   責務: [show_navigation: 左列（固定幅）に見出しツリー・関連文書・戻るボタンを描画する。]
-    //   処理: [下端へ戻るボタンと関連文書（最大2件）を置き、残りに選択文書の見出しだけをツリーで出す。検索入力で一致した見出しへ絞り、選択見出しが画面内に入るようscrollする。ショートカット一覧の表示中はツリーを出さない。]
+    //   処理: [文書表示では下端へ戻るボタンと関連文書（最大2件）を置き、残りに選択文書の見出しだけをツリーで出す。検索入力で一致した見出しへ絞り、選択見出しが画面内に入るようscrollする。一覧表示中は render_topic_nav に描画を任せ、ツリーは出さない。]
     //   引数: [self: viewer。 ctx: egui context。 language: 表示言語。 pending: 画面内へ移したいanchor。]
     //   戻り値: [bool: ワークシートへ戻る操作が選ばれたらtrue。]
     // }
@@ -381,21 +381,24 @@ impl HelpViewer {
         language: Language,
         pending: Option<&str>,
     ) -> bool {
-        let mut close_requested = false;
+        let mut close_flag = false;
         let mut requested_document = None;
         let mut requested_anchor = None;
-        let view = self.view;
-        let current_document = self.active_document;
+        let mut topic_action = None;
+        let (view, current_document) = (self.view, self.active_document);
         let selected_anchor = self.selected_anchor.clone();
         let sections = &self.page(current_document).sections;
-        let query = self.query.to_lowercase();
         egui::SidePanel::left("help_navigation")
             .exact_width(NAVIGATION_WIDTH)
             .resizable(false)
             .show(ctx, |ui| {
+                if view != HelpView::Document {
+                    (topic_action, close_flag) = render_topic_nav(ui, &self.pages, language, view);
+                    return;
+                }
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
                     if ui.button(tr(language, "help.back_to_worksheet")).clicked() {
-                        close_requested = true;
+                        close_flag = true;
                     }
                     ui.separator();
                     for document in [HelpDocument::StandardLibrary, HelpDocument::Bindings] {
@@ -408,16 +411,13 @@ impl HelpViewer {
                         }
                     }
                     ui.separator();
-                    if view == HelpView::Shortcuts {
-                        return;
-                    }
                     ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                         egui::ScrollArea::vertical()
                             .id_salt("help_heading_list")
                             .auto_shrink([false, false])
                             .show(ui, |ui| {
                                 for section in sections {
-                                    if !section_matches(section, &query) {
+                                    if !section_matches(section, &self.query.to_lowercase()) {
                                         continue;
                                     }
                                     let indent = " ".repeat(section.level.saturating_sub(1) * 2);
@@ -438,12 +438,17 @@ impl HelpViewer {
                     });
                 });
             });
+        if let Some(HelpAction::Open(target)) = topic_action {
+            self.open(target);
+        } else if let Some(HelpAction::Shortcuts) = topic_action {
+            self.view = HelpView::Shortcuts;
+        }
         if let Some(document) = requested_document {
             self.open(HelpTarget::new(document, ""));
         } else if let Some(anchor) = requested_anchor {
             self.open(HelpTarget::new(current_document, anchor));
         }
-        close_requested
+        close_flag
     }
 
     // {

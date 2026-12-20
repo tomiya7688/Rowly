@@ -92,6 +92,24 @@ impl ResolvedDisplay {
     }
 
     // {
+    //   責務: [format_column: 列の表示書式でrawを表示文字列にする],
+    //   処理: [列に表示書式があれば既存の整形で表示文字へ変え、無い・読めない場合はrawのまま返す],
+    //   引数: [column: 列位置, raw: raw文字列, custom: Custom書式の登録先],
+    //   戻り値: [String: 表示と同じ文字列]
+    // }
+    pub fn format_column(
+        &self,
+        column: usize,
+        raw: &str,
+        custom: &dyn CustomFormatRegistry,
+    ) -> String {
+        match self.formats.iter().find(|(index, _)| *index == column) {
+            Some((_, format)) => format_value_with(raw, format, custom).text().to_owned(),
+            None => raw.to_owned(),
+        }
+    }
+
+    // {
     //   責務: [render_cell: 1 cellの表示文字列と効くstyleを求める]
     //   処理: [列に表示書式があれば整形する（無ければrawのまま）。styleはView styleを土台に、条件付き書式のstyleを重ねる。条件付き書式の評価はrawと計算結果から行い、整形後の文字列は使わない]
     //   引数: [row: CSVの行位置, column: 列位置, input: raw文字列と計算結果, custom: Custom書式の登録先]

@@ -6,7 +6,7 @@ use super::{CommandDefinition, CommandFocus, CommandMode, CommandScope};
 
 // {
 //   責務: [CoreCommand: Registryの最初のadapter接続対象となる既存GUI操作を識別する。],
-//   フィールド: [Open: path欄のCSVを開く, Save: CSVを保存, Undo/Redo: CSV編集履歴の移動, History: 操作履歴パネルの開閉。]
+//   フィールド: [Open: path欄のCSVを開く, Save: CSVを保存, Undo/Redo: CSV編集履歴の移動, History: 操作履歴パネルの開閉, PasteFormat: 形式を選んで貼り付ける。]
 // }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CoreCommand {
@@ -15,6 +15,7 @@ pub enum CoreCommand {
     Undo,
     Redo,
     History,
+    PasteFormat,
 }
 
 impl CoreCommand {
@@ -31,15 +32,16 @@ impl CoreCommand {
             Self::Undo => "edit.undo",
             Self::Redo => "edit.redo",
             Self::History => "edit.history",
+            Self::PasteFormat => "edit.paste_format",
         }
     }
 }
 
 // {
-//   責務: [core_command_definitions: Open/Save/Undo/Redo/Historyの共通metadataを作る。],
+//   責務: [core_command_definitions: Open/Save/Undo/Redo/History/PasteFormatの共通metadataを作る。],
 //   処理: [scope・動的enabled条件・shortcut・Alt階層を各操作へ設定する。],
 //   引数: [],
-//   戻り値: [Vec<CommandDefinition<CoreCommand>>: Registryへ登録する5定義。],
+//   戻り値: [Vec<CommandDefinition<CoreCommand>>: Registryへ登録する6定義。],
 //   補足: [実GUIへ接続する前の契約。text widgetのUndo/RedoはCSV履歴へ渡さない。]
 // }
 pub fn core_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
@@ -116,6 +118,23 @@ pub fn core_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
             keytips_path: &["E", "H"],
             action: CoreCommand::History,
         },
+        CommandDefinition {
+            id: CoreCommand::PasteFormat.id(),
+            name: "形式を選んで貼り付け",
+            description: "貼り付ける形式（生の値・表示どおり）を選び、書き込む件数を確認してから貼り付けます。",
+            category: "編集",
+            scope: history_scope,
+            enabled: |context| context.has_document && !context.has_unapplied_csv_text,
+            shortcuts: vec![KeyboardShortcut::new(
+                Modifiers {
+                    shift: true,
+                    ..Modifiers::COMMAND
+                },
+                Key::V,
+            )],
+            keytips_path: &["E", "P"],
+            action: CoreCommand::PasteFormat,
+        },
     ]
 }
 
@@ -163,6 +182,11 @@ pub fn core_command_text(language: Language, command: CoreCommand) -> CoreComman
         CoreCommand::History => (
             "command.history.name",
             "command.history.description",
+            "command.category.edit",
+        ),
+        CoreCommand::PasteFormat => (
+            "command.paste_format.name",
+            "command.paste_format.description",
             "command.category.edit",
         ),
     };

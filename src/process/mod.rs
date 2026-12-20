@@ -41,6 +41,7 @@ mod watcher;
 
 pub use crate::data::SourceEncoding;
 pub use address::{CellRange, CellRef, ReferenceError};
+pub use clipboard::PasteFormat;
 pub use column::{
     ColumnCell, ColumnError, ColumnType, ColumnTypeReport, JapaneseCheckReport, contains_japanese,
 };

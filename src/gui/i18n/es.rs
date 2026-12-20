@@ -301,6 +301,21 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "command.history.description",
         "Abre la lista del historial y vuelve al punto elegido con el Deshacer existente.",
     ),
+    ("menu.edit.paste_format", "Pegado especial"),
+    ("command.paste_format.name", "Pegado especial"),
+    (
+        "command.paste_format.description",
+        "Elige el formato de pegado (valor sin formato o como se muestra) y confirma el número de celdas antes de pegar.",
+    ),
+    ("paste_format.title", "Formato de pegado"),
+    ("paste_format.raw", "Valor sin formato (como en el CSV)"),
+    (
+        "paste_format.displayed",
+        "Como se muestra (aplicar el formato de la columna)",
+    ),
+    ("paste_format.count", "Se escribirán {count} celda(s)."),
+    ("paste_format.apply", "Pegar"),
+    ("paste_format.cancel", "Cancelar"),
     ("help.doc.reference", "Referencia de gramática DSL"),
     ("help.doc.tutorial", "Tutorial de DSL"),
     (

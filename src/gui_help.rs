@@ -62,15 +62,25 @@ impl HelpDocument {
 
     // {
     //   責務: [source: compile時に埋め込んだMarkdown本文を返す。]
-    //   引数: [self: sourceを求める文書種別。]
+    //   処理: [日本語ならdocs直下、それ以外の言語ならdocs/en配下の埋め込み本文を選ぶ。]
+    //   引数: [self: sourceを求める文書種別。 language: 表示言語。]
     //   戻り値: [&'static str: 対応するdocs Markdown本文。]
     // }
-    fn source(self) -> &'static str {
-        match self {
-            Self::Reference => include_str!("../docs/DSL_REFERENCE.md"),
-            Self::Tutorial => include_str!("../docs/DSL_TUTORIAL.md"),
-            Self::Bindings => include_str!("../docs/DSL_BINDINGS.md"),
-            Self::StandardLibrary => include_str!("../docs/DSL_STANDARD_LIBRARY.md"),
+    fn source(self, language: Language) -> &'static str {
+        if language == Language::Ja {
+            match self {
+                Self::Reference => include_str!("../docs/DSL_REFERENCE.md"),
+                Self::Tutorial => include_str!("../docs/DSL_TUTORIAL.md"),
+                Self::Bindings => include_str!("../docs/DSL_BINDINGS.md"),
+                Self::StandardLibrary => include_str!("../docs/DSL_STANDARD_LIBRARY.md"),
+            }
+        } else {
+            match self {
+                Self::Reference => include_str!("../docs/en/DSL_REFERENCE.md"),
+                Self::Tutorial => include_str!("../docs/en/DSL_TUTORIAL.md"),
+                Self::Bindings => include_str!("../docs/en/DSL_BINDINGS.md"),
+                Self::StandardLibrary => include_str!("../docs/en/DSL_STANDARD_LIBRARY.md"),
+            }
         }
     }
 }
@@ -125,14 +135,14 @@ struct HelpPage {
 impl HelpPage {
     // {
     //   責務: [new: HelpDocumentのsourceをsection一覧へ解析してHelpPageを作成する。]
-    //   処理: [document.sourceをparse_sectionsへ渡してsectionを格納する。]
-    //   引数: [document: 解析対象の文書種別。]
+    //   処理: [言語別のdocument.sourceをparse_sectionsへ渡してsectionを格納する。]
+    //   引数: [document: 解析対象の文書種別。 language: 本文を選ぶ表示言語。]
     //   戻り値: [HelpPage: documentと解析済み見出し一覧。]
     // }
-    fn new(document: HelpDocument) -> Self {
+    fn new(document: HelpDocument, language: Language) -> Self {
         Self {
             document,
-            sections: parse_sections(document.source()),
+            sections: parse_sections(document.source(language)),
         }
     }
 
@@ -166,11 +176,12 @@ impl HelpPage {
 
 /// {
 ///   責務: [HelpViewer: DSL文書のnavigation・見出し検索・本文表示・内部link移動状態を管理する。]
-///   フィールド: [pages: 解析済み文書。 active_document: 表示中文書。 selected_anchor: 選択見出し。 heading_filter: 見出し検索入力。 pending_scroll: 次回表示時に移動するanchor。]
+///   フィールド: [pages: 解析済み文書。 pages_language: pagesを構築した言語。 active_document: 表示中文書。 selected_anchor: 選択見出し。 heading_filter: 見出し検索入力。 pending_scroll: 次回表示時に移動するanchor。]
 /// }
 #[derive(Debug)]
 pub struct HelpViewer {
     pages: Vec<HelpPage>,
+    pages_language: Language,
     active_document: HelpDocument,
     selected_anchor: String,
     heading_filter: String,
@@ -180,15 +191,12 @@ pub struct HelpViewer {
 impl Default for HelpViewer {
     // {
     //   責務: [default: 全help文書を読み込み、referenceの先頭sectionを表示する初期viewerを作る。]
-    //   処理: [HelpDocument::ALLからpageを構築し、active documentのfirst anchorを選択する。]
+    //   処理: [日本語でHelpDocument::ALLからpageを構築し、active documentのfirst anchorを選択する。言語はshowで切り替わる。]
     //   引数: []
     //   戻り値: [HelpViewer: referenceを初期表示するviewer state。]
     // }
     fn default() -> Self {
-        let pages = HelpDocument::ALL
-            .into_iter()
-            .map(HelpPage::new)
-            .collect::<Vec<_>>();
+        let pages = build_pages(Language::Ja);
         let active_document = HelpDocument::Reference;
         let selected_anchor = pages
             .iter()
@@ -196,6 +204,7 @@ impl Default for HelpViewer {
             .map_or_else(String::new, |page| page.first_anchor().to_owned());
         Self {
             pages,
+            pages_language: Language::Ja,
             active_document,
             selected_anchor,
             heading_filter: String::new(),
@@ -205,6 +214,27 @@ impl Default for HelpViewer {
 }
 
 impl HelpViewer {
+    // {
+    //   責務: [set_language: 表示言語が変わった場合にpageを再構築し、選択anchorを有効に保つ。]
+    //   処理: [保持言語と同じなら何もしない。異なれば全pageを作り直し、selected_anchorが新pageで無効なら先頭anchorへ戻す。active_documentは維持する。]
+    //   引数: [self: 更新対象のviewer。 language: 現在の表示言語。]
+    //   戻り値: [(): 必要時のみpagesとselected_anchorを更新する。]
+    // }
+    fn set_language(&mut self, language: Language) {
+        if self.pages_language == language {
+            return;
+        }
+        self.pages = build_pages(language);
+        self.pages_language = language;
+        let page = self.page(self.active_document);
+        let anchor = page
+            .anchor_for(&self.selected_anchor)
+            .unwrap_or_else(|| page.first_anchor())
+            .to_owned();
+        self.selected_anchor = anchor;
+        self.pending_scroll = None;
+    }
+
     /// {
     ///   責務: [open: 指定targetへviewerのactive documentと見出し選択を移す。]
     ///   処理: [文書内でanchorまたはslug化したheading名を解決し、見つからない場合は先頭anchorを選ぶ。どのtargetでも検索filterをclearする。]
@@ -231,6 +261,7 @@ impl HelpViewer {
     ///   副作用: [navigation選択と内部link操作に応じてviewer stateを更新する。]
     /// }
     pub fn show(&mut self, ctx: &egui::Context, language: Language) -> bool {
+        self.set_language(language);
         let mut close_requested = false;
         let mut requested_document = None;
         let mut requested_anchor = None;
@@ -359,7 +390,13 @@ impl HelpViewer {
                             ui.scroll_to_rect(heading.rect, Some(egui::Align::Min));
                         }
                         ui.weak(format!("#{}", section.anchor));
-                        render_markdown_body(ui, &section.body, document, &mut linked_target);
+                        render_markdown_body(
+                            ui,
+                            &section.body,
+                            document,
+                            language,
+                            &mut linked_target,
+                        );
                         ui.add_space(14.0);
                     }
                 });
@@ -382,6 +419,18 @@ impl HelpViewer {
             .find(|page| page.document == document)
             .expect("all help documents are loaded")
     }
+}
+
+// {
+//   責務: [build_pages: 指定言語の全help文書をparseしてHelpPage一覧を作る。]
+//   引数: [language: 本文を選ぶ表示言語。]
+//   戻り値: [Vec<HelpPage>: HelpDocument::ALL順のpage一覧。]
+// }
+fn build_pages(language: Language) -> Vec<HelpPage> {
+    HelpDocument::ALL
+        .into_iter()
+        .map(|document| HelpPage::new(document, language))
+        .collect()
 }
 
 // {
@@ -496,13 +545,14 @@ fn slugify(title: &str) -> String {
 // {
 //   責務: [render_markdown_body: Markdown bodyの対応要素をegui widgetへ変換する。]
 //   処理: [code fence・空行・table line・list・quote・inline textを識別し、code blockとinline rendererへ委譲する。]
-//   引数: [ui: 描画先。 body: sectionのMarkdown本文。 current_document: relative linkの基準文書。 linked_target: 選択されたhelp linkの出力先。]
+//   引数: [ui: 描画先。 body: sectionのMarkdown本文。 current_document: relative linkの基準文書。 language: link解決に使う表示言語。 linked_target: 選択されたhelp linkの出力先。]
 //   戻り値: [(): bodyを描画し、選択linkがあればtargetを記録する。]
 // }
 fn render_markdown_body(
     ui: &mut egui::Ui,
     body: &str,
     current_document: HelpDocument,
+    language: Language,
     linked_target: &mut Option<HelpTarget>,
 ) {
     let mut in_code_block = false;
@@ -531,15 +581,15 @@ fn render_markdown_body(
         } else if let Some(item) = trimmed.strip_prefix("- ") {
             ui.horizontal_wrapped(|ui| {
                 ui.label("•");
-                render_inline(ui, item, current_document, linked_target);
+                render_inline(ui, item, current_document, language, linked_target);
             });
         } else if let Some(quote) = trimmed.strip_prefix("> ") {
             ui.horizontal_wrapped(|ui| {
                 ui.weak("│");
-                render_inline(ui, quote, current_document, linked_target);
+                render_inline(ui, quote, current_document, language, linked_target);
             });
         } else {
-            render_inline(ui, trimmed, current_document, linked_target);
+            render_inline(ui, trimmed, current_document, language, linked_target);
         }
     }
     if in_code_block {
@@ -563,13 +613,14 @@ fn render_code_block(ui: &mut egui::Ui, code: &str) {
 // {
 //   責務: [render_inline: inline textのMarkdown link表記を解析してlabelと通常textを描画する。]
 //   処理: [link label・destinationを分割し、help文書linkをclick可能にして遷移targetを記録する。]
-//   引数: [ui: 描画先。 text: inline Markdown text。 current_document: relative linkの基準文書。 linked_target: clickされた遷移先。]
+//   引数: [ui: 描画先。 text: inline Markdown text。 current_document: relative linkの基準文書。 language: link解決に使う表示言語。 linked_target: clickされた遷移先。]
 //   戻り値: [(): linkと通常textを描画する。]
 // }
 fn render_inline(
     ui: &mut egui::Ui,
     text: &str,
     current_document: HelpDocument,
+    language: Language,
     linked_target: &mut Option<HelpTarget>,
 ) {
     ui.horizontal_wrapped(|ui| {
@@ -597,7 +648,7 @@ fn render_inline(
             }
             if is_help_document_link(destination) {
                 if ui.link(clean_inline_markup(label)).clicked() {
-                    *linked_target = resolve_link(current_document, destination);
+                    *linked_target = resolve_link(current_document, language, destination);
                 }
             } else {
                 ui.label(clean_inline_markup(label));
@@ -629,10 +680,14 @@ fn is_help_document_link(destination: &str) -> bool {
 // {
 //   責務: [resolve_link: current document相対のMarkdown destinationをHelpTargetへ解決する。]
 //   処理: [pathから文書を選び、fragmentまたは先頭sectionを既存anchorへ照合する。]
-//   引数: [current_document: 空pathを解決する基準文書。 destination: 文書pathと任意fragment。]
+//   引数: [current_document: 空pathを解決する基準文書。 language: anchor照合に使う言語のpage。 destination: 文書pathと任意fragment。]
 //   戻り値: [Option<HelpTarget>: 有効な文書・anchorのtarget。文書またはanchorが不明ならNone。]
 // }
-fn resolve_link(current_document: HelpDocument, destination: &str) -> Option<HelpTarget> {
+fn resolve_link(
+    current_document: HelpDocument,
+    language: Language,
+    destination: &str,
+) -> Option<HelpTarget> {
     let (path, requested_anchor) = destination
         .split_once('#')
         .map_or((destination, ""), |(path, anchor)| (path, anchor));
@@ -643,7 +698,7 @@ fn resolve_link(current_document: HelpDocument, destination: &str) -> Option<Hel
             .into_iter()
             .find(|document| document.file_name().eq_ignore_ascii_case(path))?
     };
-    let page = HelpPage::new(document);
+    let page = HelpPage::new(document, language);
     let anchor = if requested_anchor.is_empty() {
         page.first_anchor()
     } else {
@@ -659,4 +714,74 @@ fn resolve_link(current_document: HelpDocument, destination: &str) -> Option<Hel
 // }
 fn clean_inline_markup(text: &str) -> String {
     text.replace("**", "").replace('`', "")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // {
+    //   責務: [first_title: viewerが保持するReference先頭見出しを返す。]
+    //   引数: [viewer: 参照するviewer。]
+    //   戻り値: [String: 先頭sectionのtitle。]
+    // }
+    fn first_title(viewer: &HelpViewer) -> String {
+        viewer.page(HelpDocument::Reference).sections[0]
+            .title
+            .clone()
+    }
+
+    #[test]
+    fn japanese_pages_use_japanese_headings() {
+        let viewer = HelpViewer::default();
+        assert!(
+            viewer.page(HelpDocument::Tutorial).sections[0]
+                .title
+                .contains("チュートリアル")
+        );
+    }
+
+    #[test]
+    fn english_pages_use_english_headings() {
+        let pages = build_pages(Language::En);
+        let tutorial = pages
+            .iter()
+            .find(|page| page.document == HelpDocument::Tutorial)
+            .expect("tutorial page");
+        assert_eq!(tutorial.sections[0].title, "Rowly DSL Tutorial");
+    }
+
+    #[test]
+    fn switching_language_rebuilds_pages_and_keeps_document() {
+        let mut viewer = HelpViewer::default();
+        let japanese_title = first_title(&viewer);
+        viewer.open(HelpTarget::new(HelpDocument::Bindings, ""));
+        viewer.set_language(Language::De);
+        assert_eq!(viewer.pages_language, Language::De);
+        assert_eq!(viewer.active_document, HelpDocument::Bindings);
+        assert_ne!(first_title(&viewer), japanese_title);
+        let page = viewer.page(HelpDocument::Bindings);
+        assert!(page.anchor_for(&viewer.selected_anchor).is_some());
+    }
+
+    #[test]
+    fn english_link_targets_resolve() {
+        for page in build_pages(Language::En) {
+            for section in &page.sections {
+                for line in section.body.lines() {
+                    for part in line.split("](").skip(1) {
+                        let Some((destination, _)) = part.split_once(')') else {
+                            continue;
+                        };
+                        if is_help_document_link(destination) {
+                            assert!(
+                                resolve_link(page.document, Language::En, destination).is_some(),
+                                "unresolved link: {destination}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

@@ -22,6 +22,8 @@ mod external_changes;
 #[path = "gui/fonts.rs"]
 mod fonts;
 
+#[path = "gui/column_layout.rs"]
+mod column_layout;
 #[path = "gui_help.rs"]
 mod help;
 #[path = "gui/history_panel.rs"]

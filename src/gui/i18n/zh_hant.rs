@@ -55,6 +55,8 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("filter.ok", "確定"),
     ("filter.clear", "清除"),
     ("filter.close", "關閉"),
+    ("table.wrap.column", "此欄自動換行"),
+    ("table.wrap.all", "所有欄自動換行"),
     ("status.open_csv", "請開啟 CSV 檔案"),
     ("status.no_csv_apply", "沒有可套用的 CSV"),
     ("status.code_applied", "已套用程式碼變更"),

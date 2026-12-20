@@ -61,6 +61,8 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("filter.ok", "OK"),
     ("filter.clear", "Rimuovi filtro"),
     ("filter.close", "Chiudi"),
+    ("table.wrap.column", "A capo automatico in questa colonna"),
+    ("table.wrap.all", "A capo automatico in tutte le colonne"),
     ("status.open_csv", "Apri un file CSV"),
     ("status.no_csv_apply", "Nessun CSV da applicare"),
     ("status.code_applied", "Modifiche del codice applicate"),

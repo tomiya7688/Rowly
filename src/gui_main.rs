@@ -21,6 +21,7 @@ fn main() -> eframe::Result {
         options,
         Box::new(|creation_context| {
             rowly::gui::install_japanese_font(&creation_context.egui_ctx);
+            rowly::gui::apply_theme(&creation_context.egui_ctx);
             Ok(Box::new(rowly::gui::RowlyApp::default()))
         }),
     )

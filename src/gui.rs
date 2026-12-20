@@ -34,11 +34,14 @@ mod i18n;
 mod paste_format;
 #[path = "gui/table_editor.rs"]
 mod table_editor;
+#[path = "gui/theme.rs"]
+mod theme;
 #[path = "gui/view_order.rs"]
 mod view_order;
 pub use fonts::install_japanese_font;
 pub use help::{HelpDocument, HelpTarget};
 pub use i18n::{ALL_LANGUAGES, Language, tr, tr_args};
+pub use theme::apply as apply_theme;
 
 // {
 //   責務: [CELL_WIDTH: grid cell・column headerの表示幅をpixel単位で定義する。]
@@ -375,8 +378,13 @@ impl RowlyApp {
             if self.document.is_none() {
                 ui.vertical_centered(|ui| {
                     ui.add_space(120.0);
+                    ui.add_space(theme::SPACE_4);
                     ui.heading("Rowly");
-                    ui.label(self.t("workspace.empty"));
+                    ui.label(
+                        egui::RichText::new(self.t("workspace.empty"))
+                            .size(theme::FONT_BODY)
+                            .color(theme::palette_for(ctx.theme()).subtext),
+                    );
                 });
                 return;
             }

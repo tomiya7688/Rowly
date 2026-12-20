@@ -419,6 +419,20 @@ impl RowlyApp {
     }
 
     /// {
+    ///   責務: [open_help_home: ヘルプの入口画面またはショートカット一覧を開き、元画面への復帰先を保持する。]
+    ///   処理: [初回遷移時のmodeを保存してviewerを指定の入口へ切り替え、modeをHelpにする。]
+    ///   引数: [self: modeとhelp viewerを持つ画面状態。 shortcuts: trueでショートカット一覧、falseで入口画面。]
+    ///   戻り値: [(): help画面へ遷移する。]
+    /// }
+    pub fn open_help_home(&mut self, shortcuts: bool) {
+        if self.mode != WorkspaceMode::Help {
+            self.help_return_mode = self.mode;
+        }
+        self.help.open_home(shortcuts);
+        self.mode = WorkspaceMode::Help;
+    }
+
+    /// {
     ///   責務: [open_help_target: 指定されたhelp targetを開き、元画面への復帰先を保持する。]
     ///   処理: [初回遷移時のmodeを保存してhelp viewerを開き、modeをHelpにする。]
     ///   引数: [self: modeとhelp viewerを持つ画面状態。 target: 表示するhelp文書とanchor。]

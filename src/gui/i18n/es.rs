@@ -338,4 +338,5 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("help.task.flow", "Bifurcar y repetir según condiciones"),
     ("help.task.function", "Crear funciones y clases"),
     ("help.task.tutorial", "Primer tutorial"),
+    ("menu.help.home", "Inicio de ayuda (tareas habituales)"),
 ];

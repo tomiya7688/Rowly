@@ -296,4 +296,5 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("help.task.flow", "条件で分岐・繰り返す"),
     ("help.task.function", "関数・クラスを作る"),
     ("help.task.tutorial", "はじめてのチュートリアル"),
+    ("menu.help.home", "ヘルプの入口（よくある作業）"),
 ];

@@ -260,4 +260,5 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("help.task.flow", "依條件分支與重複"),
     ("help.task.function", "建立函式與類別"),
     ("help.task.tutorial", "入門教學"),
+    ("menu.help.home", "說明首頁（常見工作）"),
 ];

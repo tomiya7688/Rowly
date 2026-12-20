@@ -302,4 +302,5 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("help.task.flow", "조건 분기와 반복"),
     ("help.task.function", "함수·클래스 만들기"),
     ("help.task.tutorial", "처음 시작하는 튜토리얼"),
+    ("menu.help.home", "도움말 시작 화면(자주 하는 작업)"),
 ];

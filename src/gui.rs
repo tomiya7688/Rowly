@@ -383,7 +383,7 @@ impl RowlyApp {
 
             match self.mode {
                 WorkspaceMode::TableEditor => {
-                    ui.heading(self.t("toolbar.table_editor"));
+                    self.show_table_toolbar(ui);
                     self.show_calculation_panel(ui);
                     self.show_editor_grid(ui);
                 }
@@ -410,7 +410,6 @@ impl RowlyApp {
                 }
                 WorkspaceMode::Viewer => {
                     let document = self.document.as_ref().expect("document checked above");
-                    ui.heading(self.t("toolbar.viewer"));
                     self.show_table_preview(ui, document, &self.calculation_engine, true);
                 }
                 WorkspaceMode::Help => unreachable!("handled before workspace rendering"),

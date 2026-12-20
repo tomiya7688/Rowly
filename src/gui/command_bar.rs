@@ -29,6 +29,8 @@ impl RowlyApp {
         let mut language_requested: Option<Language> = None;
         egui::TopBottomPanel::top("menu_bar").show(ctx, |ui| {
             ui.horizontal(|ui| {
+                ui.label(egui::RichText::new("Rowly").strong());
+                ui.separator();
                 ui.menu_button(self.t("menu.file"), |ui| {
                     if ui
                         .add(
@@ -146,6 +148,19 @@ impl RowlyApp {
                 });
                 ui.menu_button(self.t("menu.view"), |ui| {
                     ui.label(self.t("menu.view.hint"));
+                    // ビューアー表示への切り替え（上部の切り替えは表・テキストの2つだけにしたため、ここから開く）
+                    if ui
+                        .selectable_label(
+                            self.mode == WorkspaceMode::Viewer,
+                            self.t("toolbar.viewer"),
+                        )
+                        .clicked()
+                    {
+                        if self.mode != WorkspaceMode::Help {
+                            self.mode = WorkspaceMode::Viewer;
+                        }
+                        ui.close_menu();
+                    }
                     // 言語の選択（各言語の母語表記で並べる）
                     ui.menu_button(self.t("menu.view.language"), |ui| {
                         for language in ALL_LANGUAGES {
@@ -172,8 +187,6 @@ impl RowlyApp {
                         ui.close_menu();
                     }
                 });
-                ui.separator();
-                ui.label("Rowly");
             });
         });
         if let Some(language) = language_requested {
@@ -203,11 +216,11 @@ impl RowlyApp {
     }
 
     // {
-    //   責務: [show_toolbar: path・cell reference・編集操作・workspace切替用toolbarを描画する。]
-    //   処理: [document状態に応じた操作を有効化し、UI描画後に選択された操作を実行する。]
+    //   責務: [show_toolbar: パス欄・開く・保存・元に戻す・やり直し・モード切り替えの1行だけを描画する。]
+    //   処理: [document状態に応じた操作を有効化し、UI描画後に選択された操作を実行する。セル番地と行列の挿入削除は表ツールバーが受け持つ。]
     //   引数: [self: 入力値・workspace・documentを保持する画面状態。 ctx: toolbar描画先。]
     //   戻り値: [(): toolbar表示とユーザー操作を反映する。],
-    //   補足: [Open・Save・Undo・Redoの右側にRegistry由来のkey案内を淡色で表示する。]
+    //   補足: [ボタンにはショートカット文字を出さず、ツールタイプにだけRegistry由来のkey案内を出す。]
     // }
     pub(super) fn show_toolbar(&mut self, ctx: &egui::Context) {
         if self.mode == WorkspaceMode::Help {
@@ -217,11 +230,6 @@ impl RowlyApp {
         let mut save_requested = false;
         let mut undo_requested = false;
         let mut redo_requested = false;
-        let mut insert_row_requested = false;
-        let mut delete_row_requested = false;
-        let mut insert_column_requested = false;
-        let mut delete_column_requested = false;
-        let mut navigate_requested = false;
         let mut apply_code_requested = false;
         let mut project_source_changed = false;
         let previous_project_source = self.project_source_id.clone();
@@ -230,16 +238,25 @@ impl RowlyApp {
         let path_hint = self.t("toolbar.path_hint");
         let table_editor_label = self.t("toolbar.table_editor");
         let text_editor_label = self.t("toolbar.text_editor");
-        let viewer_label = self.t("toolbar.viewer");
         // Alt押下中だけAlt KeyTipsを表示する（Excelと同じ。入力イベントで再描画される）
         let alt_held = ctx.input(|i| i.modifiers.alt);
+        // パス欄以外の部品が使う幅の目安。残りをパス欄へ割り当てる
+        let reserved_width = if self.mode == WorkspaceMode::TextEditor {
+            700.0
+        } else {
+            580.0
+        } + if self.project_session.is_some() {
+            120.0
+        } else {
+            0.0
+        };
         egui::TopBottomPanel::top("toolbar").show(ctx, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(self.t("toolbar.path_label"));
+            ui.horizontal(|ui| {
+                let path_width = (ui.available_width() - reserved_width).max(120.0);
                 ui.add(
                     egui::TextEdit::singleline(&mut self.path_input)
                         .hint_text(path_hint.as_str())
-                        .desired_width(360.0),
+                        .desired_width(path_width),
                 );
                 if let Some(session) = self.project_session.as_ref() {
                     egui::ComboBox::from_id_salt("project_source")
@@ -266,10 +283,8 @@ impl RowlyApp {
                         });
                 }
                 if ui
-                    .add(
-                        egui::Button::new(self.t("toolbar.open"))
-                            .shortcut_text(core_key_hint(CoreCommand::Open, alt_held)),
-                    )
+                    .button(self.t("toolbar.open"))
+                    .on_hover_text(core_key_hint(CoreCommand::Open, alt_held))
                     .clicked()
                 {
                     open_requested = true;
@@ -278,9 +293,9 @@ impl RowlyApp {
                     .add_enabled(
                         self.document.is_some()
                             && !(self.mode == WorkspaceMode::TextEditor && self.code_buffer_dirty),
-                        egui::Button::new(self.t("toolbar.save"))
-                            .shortcut_text(core_key_hint(CoreCommand::Save, alt_held)),
+                        egui::Button::new(self.t("toolbar.save")),
                     )
+                    .on_hover_text(core_key_hint(CoreCommand::Save, alt_held))
                     .clicked()
                 {
                     save_requested = true;
@@ -298,58 +313,34 @@ impl RowlyApp {
                 let can_undo = self.document.as_ref().is_some_and(CsvDocument::can_undo);
                 let can_redo = self.document.as_ref().is_some_and(CsvDocument::can_redo);
                 if ui
-                    .add_enabled(
-                        can_undo,
-                        egui::Button::new(self.t("toolbar.undo"))
-                            .shortcut_text(core_key_hint(CoreCommand::Undo, alt_held)),
-                    )
+                    .add_enabled(can_undo, egui::Button::new(self.t("toolbar.undo")))
+                    .on_hover_text(core_key_hint(CoreCommand::Undo, alt_held))
                     .clicked()
                 {
                     undo_requested = true;
                 }
                 if ui
-                    .add_enabled(
-                        can_redo,
-                        egui::Button::new(self.t("toolbar.redo"))
-                            .shortcut_text(core_key_hint(CoreCommand::Redo, alt_held)),
-                    )
+                    .add_enabled(can_redo, egui::Button::new(self.t("toolbar.redo")))
+                    .on_hover_text(core_key_hint(CoreCommand::Redo, alt_held))
                     .clicked()
                 {
                     redo_requested = true;
                 }
                 ui.separator();
-                ui.label(self.t("toolbar.cell"));
-                let address = ui
-                    .add(egui::TextEdit::singleline(&mut self.reference_input).desired_width(58.0));
-                if address.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
-                    navigate_requested = true;
-                }
-                if ui.button(self.t("toolbar.go")).clicked() {
-                    navigate_requested = true;
-                }
-                if self.mode == WorkspaceMode::TableEditor {
-                    ui.separator();
-                    if ui.button(self.t("toolbar.insert_row")).clicked() {
-                        insert_row_requested = true;
-                    }
-                    if ui.button(self.t("toolbar.delete_row")).clicked() {
-                        delete_row_requested = true;
-                    }
-                    if ui.button(self.t("toolbar.insert_column")).clicked() {
-                        insert_column_requested = true;
-                    }
-                    if ui.button(self.t("toolbar.delete_column")).clicked() {
-                        delete_column_requested = true;
-                    }
-                }
-                ui.separator();
-                ui.selectable_value(
-                    &mut self.mode,
-                    WorkspaceMode::TableEditor,
-                    table_editor_label,
-                );
-                ui.selectable_value(&mut self.mode, WorkspaceMode::TextEditor, text_editor_label);
-                ui.selectable_value(&mut self.mode, WorkspaceMode::Viewer, viewer_label);
+                // 表とテキストのどちらか一方を選ぶ分割ボタン（隙間なしで並べる）
+                ui.scope(|ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    ui.selectable_value(
+                        &mut self.mode,
+                        WorkspaceMode::TableEditor,
+                        table_editor_label,
+                    );
+                    ui.selectable_value(
+                        &mut self.mode,
+                        WorkspaceMode::TextEditor,
+                        text_editor_label,
+                    );
+                });
             });
         });
         if open_requested {
@@ -368,32 +359,6 @@ impl RowlyApp {
         }
         if redo_requested {
             self.redo();
-        }
-        if insert_row_requested {
-            self.insert_row();
-        }
-        if delete_row_requested {
-            self.delete_row();
-        }
-        if insert_column_requested {
-            self.insert_column();
-        }
-        if delete_column_requested {
-            self.delete_column();
-        }
-        if insert_row_requested
-            || delete_row_requested
-            || insert_column_requested
-            || delete_column_requested
-        {
-            if let Some(document) = self.document.as_ref() {
-                if let Err(error) = self.calculation_engine.recalculate_all(document) {
-                    self.set_status_raw(error.to_string());
-                }
-            }
-        }
-        if navigate_requested {
-            self.navigate_to_cell();
         }
         if previous_mode != WorkspaceMode::TextEditor
             && self.mode == WorkspaceMode::TextEditor

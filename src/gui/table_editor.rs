@@ -17,6 +17,96 @@ const CELL_TEXT_PADDING: f32 = 16.0;
 impl RowlyApp {
     /// ```text
     /// 責務: [
+    /// show_table_toolbar: 表の直上に、セル番地・移動と行列の挿入削除を1行で描画する
+    /// ]
+    /// 処理: [
+    /// 1: セル番地の入力欄と移動ボタンを並べる（Enterでも移動する）
+    /// 2: 区切り線のあと、行・列の挿入と削除のボタンを並べる
+    /// 3: 描画後に押された操作を実行し、挿入削除では全体を再計算する
+    /// ]
+    /// 引数: [
+    /// self: 入力欄・文書・計算エンジンを持つ画面状態
+    /// ui: 表ツールバーを描画する領域
+    /// ]
+    /// 戻り値: [
+    /// (): 操作を反映する
+    /// ]
+    /// 副作用: [
+    /// 挿入削除は文書を変更する。処理は従来のツールバーと同じ関数を呼ぶ
+    /// ]
+    /// ```
+    pub(super) fn show_table_toolbar(&mut self, ui: &mut egui::Ui) {
+        let mut navigate_requested = false;
+        let mut insert_row_requested = false;
+        let mut delete_row_requested = false;
+        let mut insert_column_requested = false;
+        let mut delete_column_requested = false;
+        ui.horizontal(|ui| {
+            ui.label(self.t("toolbar.cell"));
+            let address =
+                ui.add(egui::TextEdit::singleline(&mut self.reference_input).desired_width(58.0));
+            if address.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
+                navigate_requested = true;
+            }
+            if ui.button(self.t("toolbar.go")).clicked() {
+                navigate_requested = true;
+            }
+            ui.separator();
+            if ui
+                .button(format!("\u{2795} {}", self.t("toolbar.insert_row")))
+                .clicked()
+            {
+                insert_row_requested = true;
+            }
+            if ui
+                .button(format!("\u{2796} {}", self.t("toolbar.delete_row")))
+                .clicked()
+            {
+                delete_row_requested = true;
+            }
+            if ui
+                .button(format!("\u{2795} {}", self.t("toolbar.insert_column")))
+                .clicked()
+            {
+                insert_column_requested = true;
+            }
+            if ui
+                .button(format!("\u{2796} {}", self.t("toolbar.delete_column")))
+                .clicked()
+            {
+                delete_column_requested = true;
+            }
+        });
+        if insert_row_requested {
+            self.insert_row();
+        }
+        if delete_row_requested {
+            self.delete_row();
+        }
+        if insert_column_requested {
+            self.insert_column();
+        }
+        if delete_column_requested {
+            self.delete_column();
+        }
+        if insert_row_requested
+            || delete_row_requested
+            || insert_column_requested
+            || delete_column_requested
+        {
+            if let Some(document) = self.document.as_ref() {
+                if let Err(error) = self.calculation_engine.recalculate_all(document) {
+                    self.set_status_raw(error.to_string());
+                }
+            }
+        }
+        if navigate_requested {
+            self.navigate_to_cell();
+        }
+    }
+
+    /// ```text
+    /// 責務: [
     /// show_filter_popup: 列の絞り込みポップアップ（値ごとのチェック・すべて選択・OK・解除）を描画する
     /// ]
     /// 処理: [

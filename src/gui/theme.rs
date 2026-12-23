@@ -25,7 +25,7 @@ pub const MIN_CONTRAST: f32 = 4.5;
 
 // {
 //   責務: [Palette: 明暗1組分の配色トークン（背景3段階・文字2段階・強調色1つ）を保持する]
-//   フィールド: [work: 作業面, band: 上下の帯, emphasis: 選択・ホバーの強調面, header: 表ヘッダー背景, text: 通常の文字, subtext: 補助の文字, accent: 強調色]
+//   フィールド: [work: 作業面, band: 上下の帯, emphasis: 選択・ホバーの強調面, header: 表ヘッダー背景, line: 表の区切り線, text: 通常の文字, subtext: 補助の文字, accent: 強調色]
 // }
 #[derive(Clone, Copy, Debug)]
 pub struct Palette {
@@ -33,6 +33,7 @@ pub struct Palette {
     pub band: Color32,
     pub emphasis: Color32,
     pub header: Color32,
+    pub line: Color32,
     pub text: Color32,
     pub subtext: Color32,
     pub accent: Color32,
@@ -44,6 +45,7 @@ pub const LIGHT: Palette = Palette {
     band: Color32::from_rgb(0xF3, 0xF4, 0xF6),
     emphasis: Color32::from_rgb(0xDC, 0xE6, 0xF5),
     header: Color32::from_rgb(0xE4, 0xE7, 0xEC),
+    line: Color32::from_rgb(0xD3, 0xD8, 0xDF),
     text: Color32::from_rgb(0x1F, 0x23, 0x28),
     subtext: Color32::from_rgb(0x57, 0x60, 0x6A),
     accent: Color32::from_rgb(0x0A, 0x5A, 0xB0),
@@ -55,6 +57,7 @@ pub const DARK: Palette = Palette {
     band: Color32::from_rgb(0x26, 0x2A, 0x31),
     emphasis: Color32::from_rgb(0x36, 0x3D, 0x4A),
     header: Color32::from_rgb(0x2F, 0x34, 0x3D),
+    line: Color32::from_rgb(0x3C, 0x42, 0x4D),
     text: Color32::from_rgb(0xE6, 0xE8, 0xEB),
     subtext: Color32::from_rgb(0xA9, 0xB0, 0xBA),
     accent: Color32::from_rgb(0x6C, 0xB0, 0xFF),

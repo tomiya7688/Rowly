@@ -7,6 +7,10 @@ use super::{
 };
 use crate::process::CellRef;
 
+/// 表ツールバーの部品の高さ
+const TOOLBAR_HEIGHT: f32 = 24.0;
+/// 表ツールバーのボタンの上下の余白
+const TOOLBAR_PADDING_Y: f32 = 2.0;
 /// 列見出しの操作ラベルの左右の余白の合計
 const CONTROL_PADDING: f32 = 12.0;
 /// 列幅のドラッグ操作を受ける、列の右端の当たり判定の半幅
@@ -17,11 +21,11 @@ const CELL_TEXT_PADDING: f32 = 16.0;
 impl RowlyApp {
     /// ```text
     /// 責務: [
-    /// show_table_toolbar: 表の直上に、セル番地・移動と行列の挿入削除を1行で描画する
+    /// show_table_toolbar: 表の直上に、セル番地・移動、計算の要約、行列の挿入削除を描画する（幅が足りなければ折り返す）
     /// ]
     /// 処理: [
     /// 1: セル番地の入力欄と移動ボタンを並べる（Enterでも移動する）
-    /// 2: 区切り線のあと、行・列の挿入と削除のボタンを並べる
+    /// 2: 計算パネルが閉じていれば要約を並べ、行・列の挿入と削除、全列の折り返しを続ける
     /// 3: 描画後に押された操作を実行し、挿入削除では全体を再計算する
     /// ]
     /// 引数: [
@@ -44,45 +48,54 @@ impl RowlyApp {
         let mut wrap_all_requested = false;
         let wrap_all_on = self.view.layout().wrap_all();
         let wrap_all_label = self.t("table.wrap.all");
-        ui.horizontal(|ui| {
-            ui.label(self.t("toolbar.cell"));
-            let address =
-                ui.add(egui::TextEdit::singleline(&mut self.reference_input).desired_width(58.0));
-            if address.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
-                navigate_requested = true;
-            }
-            if ui.button(self.t("toolbar.go")).clicked() {
-                navigate_requested = true;
-            }
-            ui.separator();
-            if ui
-                .button(format!("\u{2795} {}", self.t("toolbar.insert_row")))
-                .clicked()
-            {
-                insert_row_requested = true;
-            }
-            if ui
-                .button(format!("\u{2796} {}", self.t("toolbar.delete_row")))
-                .clicked()
-            {
-                delete_row_requested = true;
-            }
-            if ui
-                .button(format!("\u{2795} {}", self.t("toolbar.insert_column")))
-                .clicked()
-            {
-                insert_column_requested = true;
-            }
-            if ui
-                .button(format!("\u{2796} {}", self.t("toolbar.delete_column")))
-                .clicked()
-            {
-                delete_column_requested = true;
-            }
-            ui.separator();
-            if ui.selectable_label(wrap_all_on, wrap_all_label).clicked() {
-                wrap_all_requested = true;
-            }
+        ui.scope(|ui| {
+            // 2行に折り返しても表が130px以内に始まるよう、この帯だけ低くする
+            ui.spacing_mut().interact_size.y = TOOLBAR_HEIGHT;
+            ui.spacing_mut().button_padding.y = TOOLBAR_PADDING_Y;
+            // ボタン内で文字を折り返さず、部品ごと次の行へ送る
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(self.t("toolbar.cell"));
+                let address = ui
+                    .add(egui::TextEdit::singleline(&mut self.reference_input).desired_width(58.0));
+                if address.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
+                    navigate_requested = true;
+                }
+                if ui.button(self.t("toolbar.go")).clicked() {
+                    navigate_requested = true;
+                }
+                ui.separator();
+                self.show_calculation_summary(ui);
+                ui.separator();
+                if ui
+                    .button(format!("\u{2795} {}", self.t("toolbar.insert_row")))
+                    .clicked()
+                {
+                    insert_row_requested = true;
+                }
+                if ui
+                    .button(format!("\u{2796} {}", self.t("toolbar.delete_row")))
+                    .clicked()
+                {
+                    delete_row_requested = true;
+                }
+                if ui
+                    .button(format!("\u{2795} {}", self.t("toolbar.insert_column")))
+                    .clicked()
+                {
+                    insert_column_requested = true;
+                }
+                if ui
+                    .button(format!("\u{2796} {}", self.t("toolbar.delete_column")))
+                    .clicked()
+                {
+                    delete_column_requested = true;
+                }
+                ui.separator();
+                if ui.selectable_label(wrap_all_on, wrap_all_label).clicked() {
+                    wrap_all_requested = true;
+                }
+            });
         });
         if wrap_all_requested {
             self.view.layout_mut().toggle_all();

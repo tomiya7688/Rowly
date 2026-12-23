@@ -3,13 +3,16 @@ use eframe::egui;
 use crate::{
     gui::{CalculationCommand, RowlyApp, WorkspaceMode, tr, tr_args},
     process::{
-        CellRange,
+        CellRange, CellRef,
         calculation::{
             CalculationBindingId, CalculationStatus, CalculationTarget, CalculationTrigger,
         },
     },
     rowly_dsl::Statement,
 };
+
+/// 表ツールバーに出す計算の要約の最大文字数
+const SUMMARY_MAX_CHARS: usize = 32;
 
 impl RowlyApp {
     // {
@@ -18,27 +21,12 @@ impl RowlyApp {
     //   戻り値: [(): 設定操作と状態表示を描画する。]
     // }
     pub(super) fn show_calculation_panel(&mut self, ui: &mut egui::Ui) {
-        let selected_range = self.selected_calculation_range();
-        let expression_target = selected_range.start();
-        if self.calculation_editor_target != Some(expression_target) {
-            self.calculation_editor_target = Some(expression_target);
-            let binding_id = CalculationBindingId::new(format!("dsl:{expression_target}")).ok();
-            if let Some(binding) = binding_id
-                .as_ref()
-                .and_then(|binding_id| self.calculation_engine.binding(binding_id))
-            {
-                self.calculation_expression = binding.expression().to_dsl_source();
-                self.calculation_trigger = binding.trigger();
-            } else {
-                self.calculation_expression.clear();
-                self.calculation_trigger = CalculationTrigger::DependencyChange;
-            }
-        }
-        let language = self.language;
+        let expression_target = self.sync_calculation_editor_target();
         if !self.calculation_panel_expanded {
-            self.show_calculation_summary(ui, expression_target);
             return;
         }
+        let selected_range = self.selected_calculation_range();
+        let language = self.language;
         let mut apply_requested = false;
         let mut recalculate_requested = false;
         let mut remove_requested = false;
@@ -192,27 +180,59 @@ impl RowlyApp {
     }
 
     // {
-    //   責務: [show_calculation_summary: 計算パネルの既定の1行（選択セルと式）を描き、押されたら詳しい欄を開く。]
-    //   処理: [「A1: 式」の1行と開くボタンを並べ、どちらを押しても展開状態にする。]
-    //   引数: [self: GUI状態。 ui: 描画先。 target: 選択中のセル。]
-    //   戻り値: [(): 1行を描画する。]
+    //   責務: [sync_calculation_editor_target: 選択セルが変わったら、入力中の式とtriggerを読み直す。]
+    //   処理: [選択rangeの先頭セルのBindingを探し、有れば式とtriggerを、無ければ空と既定値を設定する。]
+    //   引数: [self: GUI・CalculationEngine状態。]
+    //   戻り値: [CellRef: 式の対象となるセル。]
     // }
-    fn show_calculation_summary(&mut self, ui: &mut egui::Ui, target: crate::process::CellRef) {
+    fn sync_calculation_editor_target(&mut self) -> CellRef {
+        let expression_target = self.selected_calculation_range().start();
+        if self.calculation_editor_target != Some(expression_target) {
+            self.calculation_editor_target = Some(expression_target);
+            let binding_id = CalculationBindingId::new(format!("dsl:{expression_target}")).ok();
+            if let Some(binding) = binding_id
+                .as_ref()
+                .and_then(|binding_id| self.calculation_engine.binding(binding_id))
+            {
+                self.calculation_expression = binding.expression().to_dsl_source();
+                self.calculation_trigger = binding.trigger();
+            } else {
+                self.calculation_expression.clear();
+                self.calculation_trigger = CalculationTrigger::DependencyChange;
+            }
+        }
+        expression_target
+    }
+
+    // {
+    //   責務: [show_calculation_summary: 計算パネルが閉じている間、選択セルと式の要約を表ツールバーの行に描く。]
+    //   処理: [展開中は何もしない。長い式は省略表示（全文はhover）し、要約か開くボタンを押すと展開する。]
+    //   引数: [self: GUI状態。 ui: ツールバーの行。]
+    //   戻り値: [(): 要約とボタンを描画する。]
+    // }
+    pub(super) fn show_calculation_summary(&mut self, ui: &mut egui::Ui) {
+        if self.calculation_panel_expanded {
+            return;
+        }
+        let target = self.sync_calculation_editor_target();
         let language = self.language;
         let expression = if self.calculation_expression.is_empty() {
             tr(language, "calc.none")
         } else {
             self.calculation_expression.clone()
         };
-        ui.horizontal(|ui| {
-            let summary = ui.add(
-                egui::Label::new(format!("{target}: {expression}")).sense(egui::Sense::click()),
-            );
-            let open = ui.button(tr(language, "calc.expand"));
-            if summary.clicked() || open.clicked() {
-                self.calculation_panel_expanded = true;
-            }
-        });
+        let full = format!("{target}: {expression}");
+        let mut shown: String = full.chars().take(SUMMARY_MAX_CHARS).collect();
+        if shown.len() < full.len() {
+            shown.push('\u{2026}');
+        }
+        let summary = ui
+            .add(egui::Label::new(shown).sense(egui::Sense::click()))
+            .on_hover_text(full);
+        let open = ui.button(tr(language, "calc.expand"));
+        if summary.clicked() || open.clicked() {
+            self.calculation_panel_expanded = true;
+        }
     }
 
     // {

@@ -35,6 +35,10 @@ impl RowlyApp {
             }
         }
         let language = self.language;
+        if !self.calculation_panel_expanded {
+            self.show_calculation_summary(ui, expression_target);
+            return;
+        }
         let mut apply_requested = false;
         let mut recalculate_requested = false;
         let mut remove_requested = false;
@@ -45,11 +49,16 @@ impl RowlyApp {
             .and_then(|document| document.cell_ref(expression_target))
             .unwrap_or("");
         ui.group(|ui| {
-            ui.label(tr_args(
-                language,
-                "calc.title",
-                &[("range", &selected_range.to_string())],
-            ));
+            ui.horizontal(|ui| {
+                ui.label(tr_args(
+                    language,
+                    "calc.title",
+                    &[("range", &selected_range.to_string())],
+                ));
+                if ui.button(tr(language, "calc.collapse")).clicked() {
+                    self.calculation_panel_expanded = false;
+                }
+            });
             ui.label(tr_args(
                 language,
                 "calc.raw_value",
@@ -160,7 +169,6 @@ impl RowlyApp {
             if self.project_session.is_none() {
                 ui.weak(tr(language, "calc.csv_only_note"));
             }
-            ui.weak(tr(language, "calc.shortcuts"));
         });
         if apply_requested {
             self.dispatch_calculation_command(CalculationCommand::Bind);
@@ -181,6 +189,30 @@ impl RowlyApp {
                 &[("cell", &expression_target.to_string())],
             );
         }
+    }
+
+    // {
+    //   責務: [show_calculation_summary: 計算パネルの既定の1行（選択セルと式）を描き、押されたら詳しい欄を開く。]
+    //   処理: [「A1: 式」の1行と開くボタンを並べ、どちらを押しても展開状態にする。]
+    //   引数: [self: GUI状態。 ui: 描画先。 target: 選択中のセル。]
+    //   戻り値: [(): 1行を描画する。]
+    // }
+    fn show_calculation_summary(&mut self, ui: &mut egui::Ui, target: crate::process::CellRef) {
+        let language = self.language;
+        let expression = if self.calculation_expression.is_empty() {
+            tr(language, "calc.none")
+        } else {
+            self.calculation_expression.clone()
+        };
+        ui.horizontal(|ui| {
+            let summary = ui.add(
+                egui::Label::new(format!("{target}: {expression}")).sense(egui::Sense::click()),
+            );
+            let open = ui.button(tr(language, "calc.expand"));
+            if summary.clicked() || open.clicked() {
+                self.calculation_panel_expanded = true;
+            }
+        });
     }
 
     // {

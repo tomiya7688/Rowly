@@ -1,14 +1,14 @@
 use eframe::egui;
 
+use super::table_style::{self, CellStyle};
 use super::{
-    GUTTER_WIDTH, ROW_HEIGHT, RowlyApp, WorkspaceMode, cell_range, column_label, update_selection,
+    GUTTER_WIDTH, ROW_HEIGHT, RowlyApp, WorkspaceMode, cell_range, column_label, theme,
+    update_selection,
 };
 use crate::process::CellRef;
 
-/// 列見出しの絞り込みボタンの幅
-const FILTER_BUTTON_WIDTH: f32 = 22.0;
-/// 列見出しの折り返しボタンの幅
-const WRAP_BUTTON_WIDTH: f32 = 22.0;
+/// 列見出しの操作ラベルの左右の余白の合計
+const CONTROL_PADDING: f32 = 12.0;
 /// 列幅のドラッグ操作を受ける、列の右端の当たり判定の半幅
 const RESIZE_HANDLE_HALF_WIDTH: f32 = 3.0;
 /// ボタンの文字の左右の余白の合計（自動幅合わせで足す）
@@ -41,6 +41,9 @@ impl RowlyApp {
         let mut delete_row_requested = false;
         let mut insert_column_requested = false;
         let mut delete_column_requested = false;
+        let mut wrap_all_requested = false;
+        let wrap_all_on = self.view.layout().wrap_all();
+        let wrap_all_label = self.t("table.wrap.all");
         ui.horizontal(|ui| {
             ui.label(self.t("toolbar.cell"));
             let address =
@@ -76,7 +79,14 @@ impl RowlyApp {
             {
                 delete_column_requested = true;
             }
+            ui.separator();
+            if ui.selectable_label(wrap_all_on, wrap_all_label).clicked() {
+                wrap_all_requested = true;
+            }
         });
+        if wrap_all_requested {
+            self.view.layout_mut().toggle_all();
+        }
         if insert_row_requested {
             self.insert_row();
         }
@@ -208,7 +218,9 @@ impl RowlyApp {
         let max_column_width = ui.available_width();
         // 折り返しボタンの説明文（翻訳済み）
         let wrap_column_tip = super::tr(self.language, "table.wrap.column");
-        let wrap_all_tip = super::tr(self.language, "table.wrap.all");
+        let sort_text = super::tr(self.language, "table.sort");
+        let filter_text = super::tr(self.language, "table.filter");
+        let wrap_text = super::tr(self.language, "table.wrap_short");
         let allowed_values = document
             .allowed_values_for_column(self.selection.column())
             .map(<[String]>::to_vec);
@@ -239,53 +251,91 @@ impl RowlyApp {
                     .saturating_add(2)
                     .min(column_count);
 
+                let palette = table_style::palette_of(ui);
+                // 本文の行の間に隙間を作らず、区切りは細い線だけにする
+                ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
+                let head = CellStyle {
+                    fill: palette.header,
+                    bold: true,
+                    wrap: false,
+                    color: palette.text,
+                    size: theme::FONT_BODY,
+                };
+                // 見出しの操作ラベルの幅（文字の幅に合わせる）
+                let sort_width =
+                    table_style::text_width(ui, &sort_text, theme::FONT_CAPTION) + CONTROL_PADDING;
+                let filter_width = table_style::text_width(ui, &filter_text, theme::FONT_CAPTION)
+                    + CONTROL_PADDING;
+                let wrap_width =
+                    table_style::text_width(ui, &wrap_text, theme::FONT_CAPTION) + CONTROL_PADDING;
+                let controls_width = sort_width + filter_width + wrap_width;
                 ui.horizontal(|ui| {
-                    // 表全体の折り返しの切り替え
-                    if ui
-                        .add_sized(
-                            [GUTTER_WIDTH, ROW_HEIGHT],
-                            egui::Button::new("#↩").selected(layout.wrap_all()),
-                        )
-                        .on_hover_text(wrap_all_tip.as_str())
-                        .clicked()
-                    {
-                        self.view.layout_mut().toggle_all();
-                    }
+                    // 角は行番号の列を示すだけにする（表全体の折り返しは表ツールバーにある）
+                    table_style::flat_cell(ui, [GUTTER_WIDTH, ROW_HEIGHT].into(), "#", head);
                     ui.add_space(layout.offset(first_column));
                     for column in first_column..last_column {
                         let label = column_label(column);
                         let selected = self.selection.column() == column;
                         let filtered = self.view.filter_for(column).is_some();
+                        let wrapped = layout.is_wrapped(column);
                         let column_width = layout.width(column);
-                        // 見出しの3つのボタンは隙間なく並べ、列幅ちょうどにする
                         let mut sort_clicked = false;
                         let mut filter_clicked = false;
                         let cell = ui.scope(|ui| {
-                            ui.spacing_mut().item_spacing.x = 0.0;
-                            sort_clicked = ui
-                                .add_sized(
-                                    [
-                                        column_width - FILTER_BUTTON_WIDTH - WRAP_BUTTON_WIDTH,
-                                        ROW_HEIGHT,
-                                    ],
-                                    egui::Button::new(label.clone()).selected(selected),
-                                )
-                                .clicked();
-                            // 絞り込みボタン。押すとその列の値の一覧を開く（絞り込み中は強調）
-                            filter_clicked = ui
-                                .add_sized(
-                                    [FILTER_BUTTON_WIDTH, ROW_HEIGHT],
-                                    egui::Button::new("▼").selected(filtered),
-                                )
-                                .clicked();
-                            // 折り返しボタン。その列の折り返しを切り替える
-                            if ui
-                                .add_sized(
-                                    [WRAP_BUTTON_WIDTH, ROW_HEIGHT],
-                                    egui::Button::new("↩").selected(layout.is_wrapped(column)),
-                                )
-                                .on_hover_text(wrap_column_tip.as_str())
-                                .clicked()
+                            let name_style = CellStyle {
+                                fill: if selected {
+                                    palette.emphasis
+                                } else {
+                                    palette.header
+                                },
+                                ..head
+                            };
+                            sort_clicked = table_style::flat_cell(
+                                ui,
+                                [(column_width - controls_width).max(0.0), ROW_HEIGHT].into(),
+                                &label,
+                                name_style,
+                            )
+                            .clicked();
+                            let control = |active: bool| CellStyle {
+                                fill: if active {
+                                    palette.emphasis
+                                } else {
+                                    palette.header
+                                },
+                                bold: false,
+                                wrap: false,
+                                color: if active {
+                                    palette.accent
+                                } else {
+                                    palette.subtext
+                                },
+                                size: theme::FONT_CAPTION,
+                            };
+                            sort_clicked |= table_style::flat_cell(
+                                ui,
+                                [sort_width, ROW_HEIGHT].into(),
+                                &sort_text,
+                                control(false),
+                            )
+                            .clicked();
+                            // 絞り込み。押すとその列の値の一覧を開く（絞り込み中は強調）
+                            filter_clicked = table_style::flat_cell(
+                                ui,
+                                [filter_width, ROW_HEIGHT].into(),
+                                &filter_text,
+                                control(filtered),
+                            )
+                            .clicked();
+                            // 折り返し。その列の折り返しを切り替える
+                            if table_style::flat_cell(
+                                ui,
+                                [wrap_width, ROW_HEIGHT].into(),
+                                &wrap_text,
+                                control(wrapped),
+                            )
+                            .on_hover_text(wrap_column_tip.as_str())
+                            .clicked()
                             {
                                 self.view.layout_mut().toggle_column(column);
                             }
@@ -306,17 +356,14 @@ impl RowlyApp {
                             ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
                         }
                         // 下限は見出しの文字が読める幅
-                        let font = egui::TextStyle::Button.resolve(ui.style());
+                        let font = egui::FontId::proportional(theme::FONT_BODY);
                         let text_color = ui.visuals().text_color();
                         let header_width = ui
                             .painter()
                             .layout_no_wrap(label.clone(), font.clone(), text_color)
                             .size()
                             .x;
-                        let min_width = header_width
-                            + CELL_TEXT_PADDING
-                            + FILTER_BUTTON_WIDTH
-                            + WRAP_BUTTON_WIDTH;
+                        let min_width = header_width + CELL_TEXT_PADDING + controls_width;
                         if handle_response.double_clicked() {
                             let mut content = 0.0_f32;
                             for content_row in 0..row_count {
@@ -382,10 +429,18 @@ impl RowlyApp {
                     // 表示行を文書の行番号へ戻す。以降の選択・編集・書込みは文書の行番号を使う
                     let row = self.view.document_row(display_row);
                     ui.horizontal(|ui| {
-                        let row_header = ui.add_sized(
-                            [GUTTER_WIDTH, row_h],
-                            egui::Button::new(self.view.row_number_label(display_row).to_string())
-                                .selected(self.selection.row() == row),
+                        let row_header = table_style::flat_cell(
+                            ui,
+                            [GUTTER_WIDTH, row_h].into(),
+                            &self.view.row_number_label(display_row).to_string(),
+                            CellStyle {
+                                fill: if self.selection.row() == row {
+                                    palette.emphasis
+                                } else {
+                                    palette.header
+                                },
+                                ..head
+                            },
                         );
                         if row_header.clicked() {
                             let column = self.selection.column();
@@ -494,14 +549,22 @@ impl RowlyApp {
                                 }
                             } else {
                                 if let Some(value) = value {
-                                    let response = ui.add_sized([layout.width(column), row_h], {
-                                        let button = egui::Button::new(value).selected(selected);
-                                        if layout.is_wrapped(column) {
-                                            button.wrap()
-                                        } else {
-                                            button
-                                        }
-                                    });
+                                    let response = table_style::flat_cell(
+                                        ui,
+                                        [layout.width(column), row_h].into(),
+                                        value,
+                                        CellStyle {
+                                            fill: if selected {
+                                                palette.emphasis
+                                            } else {
+                                                palette.work
+                                            },
+                                            bold: false,
+                                            wrap: layout.is_wrapped(column),
+                                            color: palette.text,
+                                            size: theme::FONT_BODY,
+                                        },
+                                    );
                                     if response.clicked() {
                                         let extend = ui.input(|input| input.modifiers.shift);
                                         update_selection(
@@ -537,12 +600,18 @@ impl RowlyApp {
                                             .unwrap_or(0);
                                     }
                                 } else {
-                                    ui.add_enabled_ui(false, |ui| {
-                                        ui.add_sized(
-                                            [layout.width(column), row_h],
-                                            egui::Button::new(""),
-                                        );
-                                    });
+                                    table_style::flat_cell(
+                                        ui,
+                                        [layout.width(column), row_h].into(),
+                                        "",
+                                        CellStyle {
+                                            fill: palette.work,
+                                            bold: false,
+                                            wrap: false,
+                                            color: palette.text,
+                                            size: theme::FONT_BODY,
+                                        },
+                                    );
                                 }
                             }
                         }

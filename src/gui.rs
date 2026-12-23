@@ -34,6 +34,8 @@ mod i18n;
 mod paste_format;
 #[path = "gui/table_editor.rs"]
 mod table_editor;
+#[path = "gui/table_style.rs"]
+mod table_style;
 #[path = "gui/theme.rs"]
 mod theme;
 #[path = "gui/view_order.rs"]
@@ -46,7 +48,7 @@ pub use theme::apply as apply_theme;
 // {
 //   責務: [CELL_WIDTH: grid cell・column headerの表示幅をpixel単位で定義する。]
 // }
-const CELL_WIDTH: f32 = 120.0;
+const CELL_WIDTH: f32 = 184.0;
 // {
 //   責務: [ROW_HEIGHT: grid row・headerの表示高をpixel単位で定義する。]
 // }
@@ -242,6 +244,7 @@ pub struct RowlyApp {
     project_source_id: Option<String>,
     calculation_bindings_dirty: bool,
     calculation_expression: String,
+    calculation_panel_expanded: bool,
     calculation_trigger: CalculationTrigger,
     calculation_editor_target: Option<CellRef>,
     file_watcher: Option<CsvFileWatcher>,
@@ -283,6 +286,7 @@ impl Default for RowlyApp {
             project_source_id: None,
             calculation_bindings_dirty: false,
             calculation_expression: String::new(),
+            calculation_panel_expanded: false,
             calculation_trigger: CalculationTrigger::DependencyChange,
             calculation_editor_target: None,
             file_watcher: None,

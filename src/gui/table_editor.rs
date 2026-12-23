@@ -7,10 +7,6 @@ use super::{
 };
 use crate::process::CellRef;
 
-/// 表ツールバーの部品の高さ
-const TOOLBAR_HEIGHT: f32 = 24.0;
-/// 表ツールバーのボタンの上下の余白
-const TOOLBAR_PADDING_Y: f32 = 2.0;
 /// 列見出しの操作ラベルの左右の余白の合計
 const CONTROL_PADDING: f32 = 12.0;
 /// 列幅のドラッグ操作を受ける、列の右端の当たり判定の半幅
@@ -49,9 +45,7 @@ impl RowlyApp {
         let wrap_all_on = self.view.layout().wrap_all();
         let wrap_all_label = self.t("table.wrap.all");
         ui.scope(|ui| {
-            // 2行に折り返しても表が130px以内に始まるよう、この帯だけ低くする
-            ui.spacing_mut().interact_size.y = TOOLBAR_HEIGHT;
-            ui.spacing_mut().button_padding.y = TOOLBAR_PADDING_Y;
+            // ツールバーは設計どおりの高さ（28px）を保つ。2行に折り返すと表は130pxを超えて下に始まることがある
             // ボタン内で文字を折り返さず、部品ごと次の行へ送る
             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
             ui.horizontal_wrapped(|ui| {

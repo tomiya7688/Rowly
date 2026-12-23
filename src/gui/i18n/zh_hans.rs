@@ -213,6 +213,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("calc.status.pending", "(待计算)"),
     ("command.category.file", "文件"),
     ("command.category.edit", "编辑"),
+    ("command.category.view", "视图"),
     ("command.open.name", "打开 CSV"),
     ("command.open.description", "打开路径栏中指定的 CSV。"),
     ("command.save.name", "保存 CSV"),
@@ -234,6 +235,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     (
         "command.paste_format.description",
         "选择粘贴格式（原始值或按显示内容），并在粘贴前确认写入的单元格数。",
+    ),
+    (
+        "command.wrap_all.description",
+        "开启或关闭所有列的自动换行。",
     ),
     ("paste_format.title", "粘贴格式"),
     ("paste_format.raw", "原始值（与CSV相同）"),

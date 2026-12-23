@@ -219,6 +219,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("calc.status.pending", "(待計算)"),
     ("command.category.file", "檔案"),
     ("command.category.edit", "編輯"),
+    ("command.category.view", "檢視"),
     ("command.open.name", "開啟 CSV"),
     ("command.open.description", "開啟路徑欄中指定的 CSV。"),
     ("command.save.name", "儲存 CSV"),
@@ -240,6 +241,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     (
         "command.paste_format.description",
         "選擇貼上格式（原始值或依顯示內容），並在貼上前確認寫入的儲存格數。",
+    ),
+    (
+        "command.wrap_all.description",
+        "開啟或關閉所有欄的自動換行。",
     ),
     ("paste_format.title", "貼上格式"),
     ("paste_format.raw", "原始值（與CSV相同）"),

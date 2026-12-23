@@ -11,17 +11,19 @@ use crate::process::CellRef;
 const CONTROL_PADDING: f32 = 12.0;
 /// 列幅のドラッグ操作を受ける、列の右端の当たり判定の半幅
 const RESIZE_HANDLE_HALF_WIDTH: f32 = 3.0;
+/// 計算の要約を表ツールバーの行に置くために必要な最小の幅
+const SUMMARY_MIN_WIDTH: f32 = 120.0;
 /// ボタンの文字の左右の余白の合計（自動幅合わせで足す）
 const CELL_TEXT_PADDING: f32 = 16.0;
 
 impl RowlyApp {
     /// ```text
     /// 責務: [
-    /// show_table_toolbar: 表の直上に、セル番地・移動と行列の挿入削除を1行で描画する
+    /// show_table_toolbar: 表の直上の1行に、セル番地・移動、行列の挿入削除、計算の要約を描画する（幅が足りない言語や窓では折り返す）
     /// ]
     /// 処理: [
     /// 1: セル番地の入力欄と移動ボタンを並べる（Enterでも移動する）
-    /// 2: 区切り線のあと、行・列の挿入と削除のボタンを並べる
+    /// 2: 行・列の挿入と削除を続け、計算パネルが閉じていれば残りの幅に要約を置く
     /// 3: 描画後に押された操作を実行し、挿入削除では全体を再計算する
     /// ]
     /// 引数: [
@@ -41,52 +43,55 @@ impl RowlyApp {
         let mut delete_row_requested = false;
         let mut insert_column_requested = false;
         let mut delete_column_requested = false;
-        let mut wrap_all_requested = false;
-        let wrap_all_on = self.view.layout().wrap_all();
-        let wrap_all_label = self.t("table.wrap.all");
-        ui.horizontal(|ui| {
-            ui.label(self.t("toolbar.cell"));
-            let address =
-                ui.add(egui::TextEdit::singleline(&mut self.reference_input).desired_width(58.0));
-            if address.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
-                navigate_requested = true;
-            }
-            if ui.button(self.t("toolbar.go")).clicked() {
-                navigate_requested = true;
-            }
-            ui.separator();
-            if ui
-                .button(format!("\u{2795} {}", self.t("toolbar.insert_row")))
-                .clicked()
-            {
-                insert_row_requested = true;
-            }
-            if ui
-                .button(format!("\u{2796} {}", self.t("toolbar.delete_row")))
-                .clicked()
-            {
-                delete_row_requested = true;
-            }
-            if ui
-                .button(format!("\u{2795} {}", self.t("toolbar.insert_column")))
-                .clicked()
-            {
-                insert_column_requested = true;
-            }
-            if ui
-                .button(format!("\u{2796} {}", self.t("toolbar.delete_column")))
-                .clicked()
-            {
-                delete_column_requested = true;
-            }
-            ui.separator();
-            if ui.selectable_label(wrap_all_on, wrap_all_label).clicked() {
-                wrap_all_requested = true;
-            }
+        ui.scope(|ui| {
+            // ボタン内で文字を折り返さず、ツールバーは設計どおりの高さ（28px）の1行にする
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(self.t("toolbar.cell"));
+                let address = ui
+                    .add(egui::TextEdit::singleline(&mut self.reference_input).desired_width(58.0));
+                if address.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
+                    navigate_requested = true;
+                }
+                if ui.button(self.t("toolbar.go")).clicked() {
+                    navigate_requested = true;
+                }
+                ui.separator();
+                if ui
+                    .button(format!("\u{2795} {}", self.t("toolbar.insert_row")))
+                    .clicked()
+                {
+                    insert_row_requested = true;
+                }
+                if ui
+                    .button(format!("\u{2796} {}", self.t("toolbar.delete_row")))
+                    .clicked()
+                {
+                    delete_row_requested = true;
+                }
+                if ui
+                    .button(format!("\u{2795} {}", self.t("toolbar.insert_column")))
+                    .clicked()
+                {
+                    insert_column_requested = true;
+                }
+                if ui
+                    .button(format!("\u{2796} {}", self.t("toolbar.delete_column")))
+                    .clicked()
+                {
+                    delete_column_requested = true;
+                }
+                if !self.calculation_panel_expanded {
+                    // 長い言語で残りの幅が足りない場合は、ボタンを欠けさせず次の行へ送る
+                    if ui.available_size_before_wrap().x < SUMMARY_MIN_WIDTH {
+                        ui.end_row();
+                    } else {
+                        ui.separator();
+                    }
+                    self.show_calculation_summary(ui);
+                }
+            });
         });
-        if wrap_all_requested {
-            self.view.layout_mut().toggle_all();
-        }
         if insert_row_requested {
             self.insert_row();
         }

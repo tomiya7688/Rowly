@@ -252,6 +252,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("calc.status.pending", "(계산 대기)"),
     ("command.category.file", "파일"),
     ("command.category.edit", "편집"),
+    ("command.category.view", "보기"),
     ("command.open.name", "CSV 열기"),
     (
         "command.open.description",
@@ -282,6 +283,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     (
         "command.paste_format.description",
         "붙여넣기 형식(원시 값 또는 표시된 대로)을 고르고, 붙여넣기 전에 셀 수를 확인합니다.",
+    ),
+    (
+        "command.wrap_all.description",
+        "모든 열의 자동 줄 바꿈을 켜거나 끕니다.",
     ),
     ("paste_format.title", "붙여넣기 형식"),
     ("paste_format.raw", "원시 값(CSV 그대로)"),

@@ -282,6 +282,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("calc.status.pending", "(ожидание)"),
     ("command.category.file", "Файл"),
     ("command.category.edit", "Правка"),
+    ("command.category.view", "Вид"),
     ("command.open.name", "Открыть CSV"),
     (
         "command.open.description",
@@ -309,6 +310,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     (
         "command.paste_format.description",
         "Выбирает формат вставки (исходное значение или как показано) и показывает число ячеек перед вставкой.",
+    ),
+    (
+        "command.wrap_all.description",
+        "Включает или выключает перенос текста во всех столбцах.",
     ),
     ("paste_format.title", "Формат вставки"),
     ("paste_format.raw", "Исходное значение (как в CSV)"),

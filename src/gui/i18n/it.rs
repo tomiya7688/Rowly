@@ -288,6 +288,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("calc.status.pending", "(in attesa)"),
     ("command.category.file", "File"),
     ("command.category.edit", "Modifica"),
+    ("command.category.view", "Visualizza"),
     ("command.open.name", "Apri CSV"),
     (
         "command.open.description",
@@ -318,6 +319,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     (
         "command.paste_format.description",
         "Sceglie il formato di incollaggio (valore grezzo o come visualizzato) e conferma il numero di celle prima di incollare.",
+    ),
+    (
+        "command.wrap_all.description",
+        "Attiva o disattiva il testo a capo in tutte le colonne.",
     ),
     ("paste_format.title", "Formato di incollaggio"),
     ("paste_format.raw", "Valore grezzo (come nel CSV)"),

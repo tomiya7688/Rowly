@@ -246,6 +246,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("calc.status.pending", "(計算待ち)"),
     ("command.category.file", "ファイル"),
     ("command.category.edit", "編集"),
+    ("command.category.view", "表示"),
     ("command.open.name", "CSVを開く"),
     (
         "command.open.description",
@@ -276,6 +277,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     (
         "command.paste_format.description",
         "貼り付ける形式（生の値・表示どおり）を選び、書き込む件数を確認してから貼り付けます。",
+    ),
+    (
+        "command.wrap_all.description",
+        "全列の折り返し表示を切り替えます。",
     ),
     ("paste_format.title", "貼り付けの形式"),
     ("paste_format.raw", "生の値（CSVの値そのまま）"),

@@ -149,6 +149,19 @@ impl RowlyApp {
                 });
                 ui.menu_button(self.t("menu.view"), |ui| {
                     ui.label(self.t("menu.view.hint"));
+                    // 全列の折り返し（Registryのview.wrap_allと同じ操作）
+                    if ui
+                        .add_enabled(
+                            self.document.is_some(),
+                            egui::Button::new(self.t("table.wrap.all"))
+                                .selected(self.view.layout().wrap_all())
+                                .shortcut_text(core_key_hint(CoreCommand::WrapAll, alt_held)),
+                        )
+                        .clicked()
+                    {
+                        self.view.layout_mut().toggle_all();
+                        ui.close_menu();
+                    }
                     // ビューアー表示への切り替え（上部の切り替えは表・テキストの2つだけにしたため、ここから開く）
                     if ui
                         .selectable_label(

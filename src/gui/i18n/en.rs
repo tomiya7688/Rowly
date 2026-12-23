@@ -252,6 +252,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("calc.status.pending", "(pending)"),
     ("command.category.file", "File"),
     ("command.category.edit", "Edit"),
+    ("command.category.view", "View"),
     ("command.open.name", "Open CSV"),
     (
         "command.open.description",
@@ -282,6 +283,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     (
         "command.paste_format.description",
         "Choose the paste format (raw value or as displayed) and confirm the number of cells before pasting.",
+    ),
+    (
+        "command.wrap_all.description",
+        "Turn text wrapping in all columns on or off.",
     ),
     ("paste_format.title", "Paste format"),
     ("paste_format.raw", "Raw value (as in the CSV)"),

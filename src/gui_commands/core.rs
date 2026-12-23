@@ -6,7 +6,7 @@ use super::{CommandDefinition, CommandFocus, CommandMode, CommandScope};
 
 // {
 //   責務: [CoreCommand: Registryの最初のadapter接続対象となる既存GUI操作を識別する。],
-//   フィールド: [Open: path欄のCSVを開く, Save: CSVを保存, Undo/Redo: CSV編集履歴の移動, History: 操作履歴パネルの開閉, PasteFormat: 形式を選んで貼り付ける。]
+//   フィールド: [Open: path欄のCSVを開く, Save: CSVを保存, Undo/Redo: CSV編集履歴の移動, History: 操作履歴パネルの開閉, PasteFormat: 形式を選んで貼り付ける, WrapAll: 全列の折り返し表示を切り替える。]
 // }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CoreCommand {
@@ -16,6 +16,7 @@ pub enum CoreCommand {
     Redo,
     History,
     PasteFormat,
+    WrapAll,
 }
 
 impl CoreCommand {
@@ -33,15 +34,16 @@ impl CoreCommand {
             Self::Redo => "edit.redo",
             Self::History => "edit.history",
             Self::PasteFormat => "edit.paste_format",
+            Self::WrapAll => "view.wrap_all",
         }
     }
 }
 
 // {
-//   責務: [core_command_definitions: Open/Save/Undo/Redo/History/PasteFormatの共通metadataを作る。],
+//   責務: [core_command_definitions: Open/Save/Undo/Redo/History/PasteFormat/WrapAllの共通metadataを作る。],
 //   処理: [scope・動的enabled条件・shortcut・Alt階層を各操作へ設定する。],
 //   引数: [],
-//   戻り値: [Vec<CommandDefinition<CoreCommand>>: Registryへ登録する6定義。],
+//   戻り値: [Vec<CommandDefinition<CoreCommand>>: Registryへ登録する7定義。],
 //   補足: [実GUIへ接続する前の契約。text widgetのUndo/RedoはCSV履歴へ渡さない。]
 // }
 pub fn core_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
@@ -135,6 +137,17 @@ pub fn core_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
             keytips_path: &["E", "P"],
             action: CoreCommand::PasteFormat,
         },
+        CommandDefinition {
+            id: CoreCommand::WrapAll.id(),
+            name: "全列を折り返す",
+            description: "全列の折り返し表示を切り替えます。",
+            category: "表示",
+            scope: history_scope,
+            enabled: |context| context.has_document,
+            shortcuts: vec![],
+            keytips_path: &["V", "W"],
+            action: CoreCommand::WrapAll,
+        },
     ]
 }
 
@@ -188,6 +201,11 @@ pub fn core_command_text(language: Language, command: CoreCommand) -> CoreComman
             "command.paste_format.name",
             "command.paste_format.description",
             "command.category.edit",
+        ),
+        CoreCommand::WrapAll => (
+            "table.wrap.all",
+            "command.wrap_all.description",
+            "command.category.view",
         ),
     };
     CoreCommandText {

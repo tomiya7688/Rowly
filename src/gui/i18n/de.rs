@@ -288,6 +288,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("calc.status.pending", "(ausstehend)"),
     ("command.category.file", "Datei"),
     ("command.category.edit", "Bearbeiten"),
+    ("command.category.view", "Ansicht"),
     ("command.open.name", "CSV öffnen"),
     (
         "command.open.description",
@@ -318,6 +319,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     (
         "command.paste_format.description",
         "Wählt das Einfügeformat (Rohwert oder wie angezeigt) und zeigt vor dem Einfügen die Zellenanzahl.",
+    ),
+    (
+        "command.wrap_all.description",
+        "Schaltet den Textumbruch in allen Spalten ein oder aus.",
     ),
     ("paste_format.title", "Einfügeformat"),
     ("paste_format.raw", "Rohwert (wie in der CSV)"),

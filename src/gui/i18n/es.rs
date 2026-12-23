@@ -282,6 +282,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("calc.status.pending", "(pendiente)"),
     ("command.category.file", "Archivo"),
     ("command.category.edit", "Edición"),
+    ("command.category.view", "Ver"),
     ("command.open.name", "Abrir CSV"),
     (
         "command.open.description",
@@ -312,6 +313,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     (
         "command.paste_format.description",
         "Elige el formato de pegado (valor sin formato o como se muestra) y confirma el número de celdas antes de pegar.",
+    ),
+    (
+        "command.wrap_all.description",
+        "Activa o desactiva el ajuste de texto en todas las columnas.",
     ),
     ("paste_format.title", "Formato de pegado"),
     ("paste_format.raw", "Valor sin formato (como en el CSV)"),

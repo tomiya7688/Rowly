@@ -282,6 +282,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("calc.status.pending", "(pendente)"),
     ("command.category.file", "Arquivo"),
     ("command.category.edit", "Editar"),
+    ("command.category.view", "Exibir"),
     ("command.open.name", "Abrir CSV"),
     (
         "command.open.description",
@@ -312,6 +313,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     (
         "command.paste_format.description",
         "Escolhe o formato de colagem (valor bruto ou como exibido) e confirma o número de células antes de colar.",
+    ),
+    (
+        "command.wrap_all.description",
+        "Ativa ou desativa a quebra de texto em todas as colunas.",
     ),
     ("paste_format.title", "Formato de colagem"),
     ("paste_format.raw", "Valor bruto (como no CSV)"),

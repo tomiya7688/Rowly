@@ -11,9 +11,6 @@ use crate::{
     rowly_dsl::Statement,
 };
 
-/// 表ツールバーに出す計算の要約の最大文字数
-const SUMMARY_MAX_CHARS: usize = 32;
-
 impl RowlyApp {
     // {
     //   責務: [show_calculation_panel: 選択cell/rangeのcalculation式、trigger、依存、結果操作を表示する。]
@@ -206,7 +203,7 @@ impl RowlyApp {
 
     // {
     //   責務: [show_calculation_summary: 計算パネルが閉じている間、選択セルと式の要約を表ツールバーの行に描く。]
-    //   処理: [展開中は何もしない。長い式は省略表示（全文はhover）し、要約か開くボタンを押すと展開する。]
+    //   処理: [展開中は何もしない。開くボタンの右詰めで、残りの幅に収まらない要約は省略表示（全文はhover）し、要約か開くボタンを押すと展開する。]
     //   引数: [self: GUI状態。 ui: ツールバーの行。]
     //   戻り値: [(): 要約とボタンを描画する。]
     // }
@@ -222,15 +219,24 @@ impl RowlyApp {
             self.calculation_expression.clone()
         };
         let full = format!("{target}: {expression}");
-        let mut shown: String = full.chars().take(SUMMARY_MAX_CHARS).collect();
-        if shown.len() < full.len() {
-            shown.push('\u{2026}');
-        }
-        let summary = ui
-            .add(egui::Label::new(shown).sense(egui::Sense::click()))
-            .on_hover_text(full);
-        let open = ui.button(tr(language, "calc.expand"));
-        if summary.clicked() || open.clicked() {
+        // 開くボタンを右端に固定し、要約は残りの幅で切り詰めて欠けを防ぐ
+        let clicked = ui
+            .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let open = ui.button(tr(language, "calc.expand"));
+                let summary = ui
+                    .with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.add(
+                            egui::Label::new(full.as_str())
+                                .truncate()
+                                .sense(egui::Sense::click()),
+                        )
+                        .on_hover_text(full.as_str())
+                    })
+                    .inner;
+                open.clicked() || summary.clicked()
+            })
+            .inner;
+        if clicked {
             self.calculation_panel_expanded = true;
         }
     }

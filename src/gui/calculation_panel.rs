@@ -11,6 +11,9 @@ use crate::{
     rowly_dsl::Statement,
 };
 
+/// 要約に式まで表示するために必要な最小の幅（これ未満はセル番地だけ）
+const SUMMARY_MIN_WIDTH: f32 = 60.0;
+
 impl RowlyApp {
     // {
     //   責務: [show_calculation_panel: 選択cell/rangeのcalculation式、trigger、依存、結果操作を表示する。]
@@ -203,7 +206,7 @@ impl RowlyApp {
 
     // {
     //   責務: [show_calculation_summary: 計算パネルが閉じている間、選択セルと式の要約を表ツールバーの行に描く。]
-    //   処理: [展開中は何もしない。開くボタンの右詰めで、残りの幅に収まらない要約は省略表示（全文はhover）し、要約か開くボタンを押すと展開する。]
+    //   処理: [展開中は何もしない。開くボタンは右詰め。要約は残りの幅で省略表示し、幅がわずかならセル番地だけを表示する（全文はhover）。要約か開くボタンを押すと展開する。]
     //   引数: [self: GUI状態。 ui: ツールバーの行。]
     //   戻り値: [(): 要約とボタンを描画する。]
     // }
@@ -225,8 +228,14 @@ impl RowlyApp {
                 let open = ui.button(tr(language, "calc.expand"));
                 let summary = ui
                     .with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        // 行が埋まっている場合は番地だけにし、次の行へ送らない
+                        let shown = if ui.available_width() < SUMMARY_MIN_WIDTH {
+                            target.to_string()
+                        } else {
+                            full.clone()
+                        };
                         ui.add(
-                            egui::Label::new(full.as_str())
+                            egui::Label::new(shown)
                                 .truncate()
                                 .sense(egui::Sense::click()),
                         )
@@ -456,7 +465,7 @@ impl RowlyApp {
     //   責務: [selected_calculation_range: anchorとselectionを含む矩形rangeを返す。]
     //   戻り値: [CellRange: selectionの向きに依存しない正規化range。]
     // }
-    fn selected_calculation_range(&self) -> CellRange {
+    pub(super) fn selected_calculation_range(&self) -> CellRange {
         CellRange::new(self.selection_anchor, self.selection)
     }
 

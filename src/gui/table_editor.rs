@@ -11,19 +11,21 @@ use crate::process::CellRef;
 const CONTROL_PADDING: f32 = 12.0;
 /// 列幅のドラッグ操作を受ける、列の右端の当たり判定の半幅
 const RESIZE_HANDLE_HALF_WIDTH: f32 = 3.0;
-/// 計算の要約を表ツールバーの行に置くために必要な最小の幅
-const SUMMARY_MIN_WIDTH: f32 = 120.0;
+/// セル番地の入力欄の幅
+const ADDRESS_INPUT_WIDTH: f32 = 58.0;
+/// 1行に収まらない言語で順に試す、ボタンの左右の余白と部品の間隔（ボタンの高さは変えない）
+const COMPACT_SPACINGS: [(f32, f32); 3] = [(6.0, 6.0), (5.0, 5.0), (3.0, 4.0)];
 /// ボタンの文字の左右の余白の合計（自動幅合わせで足す）
 const CELL_TEXT_PADDING: f32 = 16.0;
 
 impl RowlyApp {
     /// ```text
     /// 責務: [
-    /// show_table_toolbar: 表の直上の1行に、セル番地・移動、行列の挿入削除、計算の要約を描画する（幅が足りない言語や窓では折り返す）
+    /// show_table_toolbar: 表の直上の1行に、セル番地・移動、行列の挿入削除、計算の要約を描画する（幅が足りない場合は間隔を詰め、要約は次の行へ送らない）
     /// ]
     /// 処理: [
     /// 1: セル番地の入力欄と移動ボタンを並べる（Enterでも移動する）
-    /// 2: 行・列の挿入と削除を続け、計算パネルが閉じていれば残りの幅に要約を置く
+    /// 2: 行・列の挿入と削除を続け、計算パネルが閉じていれば残りの幅に要約を置く（1行に収まらない時だけ間隔を詰める）
     /// 3: 描画後に押された操作を実行し、挿入削除では全体を再計算する
     /// ]
     /// 引数: [
@@ -46,10 +48,13 @@ impl RowlyApp {
         ui.scope(|ui| {
             // ボタン内で文字を折り返さず、ツールバーは設計どおりの高さ（28px）の1行にする
             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            self.fit_table_toolbar_spacing(ui);
             ui.horizontal_wrapped(|ui| {
                 ui.label(self.t("toolbar.cell"));
-                let address = ui
-                    .add(egui::TextEdit::singleline(&mut self.reference_input).desired_width(58.0));
+                let address = ui.add(
+                    egui::TextEdit::singleline(&mut self.reference_input)
+                        .desired_width(ADDRESS_INPUT_WIDTH),
+                );
                 if address.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
                     navigate_requested = true;
                 }
@@ -82,12 +87,7 @@ impl RowlyApp {
                     delete_column_requested = true;
                 }
                 if !self.calculation_panel_expanded {
-                    // 長い言語で残りの幅が足りない場合は、ボタンを欠けさせず次の行へ送る
-                    if ui.available_size_before_wrap().x < SUMMARY_MIN_WIDTH {
-                        ui.end_row();
-                    } else {
-                        ui.separator();
-                    }
+                    ui.separator();
                     self.show_calculation_summary(ui);
                 }
             });
@@ -118,6 +118,75 @@ impl RowlyApp {
         if navigate_requested {
             self.navigate_to_cell();
         }
+    }
+
+    // {
+    //   責務: [fit_table_toolbar_spacing: 表ツールバーが番地と開くボタンを含めて1行に収まる間隔を選ぶ。]
+    //   処理: [既定の間隔で収まれば変更しない。収まらなければ余白と間隔を段階的に詰め、最初に収まる値を残す。最小の間隔でも収まらない言語は、文字を補助の大きさ（12px）にする。]
+    //   引数: [self: GUI状態。 ui: ツールバーを描画する領域（styleを変更する）。]
+    //   戻り値: [(): ボタンの高さは変えない。]
+    // }
+    fn fit_table_toolbar_spacing(&self, ui: &mut egui::Ui) {
+        for (padding, spacing) in COMPACT_SPACINGS {
+            if self.table_toolbar_width(ui) <= ui.available_width() {
+                return;
+            }
+            let style = ui.style_mut();
+            style.spacing.button_padding.x = padding;
+            style.spacing.item_spacing.x = spacing;
+        }
+        if self.table_toolbar_width(ui) <= ui.available_width() {
+            return;
+        }
+        let style = ui.style_mut();
+        let caption = style.text_styles[&egui::TextStyle::Small].clone();
+        for text_style in [egui::TextStyle::Body, egui::TextStyle::Button] {
+            style.text_styles.insert(text_style, caption.clone());
+        }
+    }
+
+    // {
+    //   責務: [table_toolbar_width: 現在のstyleで表ツールバーを1行に並べるのに必要な幅を見積もる。]
+    //   処理: [ラベル・入力欄・ボタン・区切りを足し、計算パネルが閉じていれば番地だけの要約と開くボタンも足す。]
+    //   引数: [self: GUI状態。 ui: 文字幅とstyleを得る領域。]
+    //   戻り値: [f32: 必要な幅。]
+    // }
+    fn table_toolbar_width(&self, ui: &egui::Ui) -> f32 {
+        let spacing = ui.spacing();
+        let text_width = |text: String, style: egui::TextStyle| {
+            let font = style.resolve(ui.style());
+            ui.painter()
+                .layout_no_wrap(text, font, egui::Color32::PLACEHOLDER)
+                .size()
+                .x
+        };
+        let button_width = |text: String| {
+            (text_width(text, egui::TextStyle::Button) + 2.0 * spacing.button_padding.x)
+                .max(spacing.interact_size.x)
+        };
+        // 区切り線の既定の幅
+        let separator = 6.0;
+        let mut widths = vec![
+            text_width(self.t("toolbar.cell"), egui::TextStyle::Body),
+            ADDRESS_INPUT_WIDTH,
+            button_width(self.t("toolbar.go")),
+            separator,
+        ];
+        for (icon, key) in [
+            ('\u{2795}', "toolbar.insert_row"),
+            ('\u{2796}', "toolbar.delete_row"),
+            ('\u{2795}', "toolbar.insert_column"),
+            ('\u{2796}', "toolbar.delete_column"),
+        ] {
+            widths.push(button_width(format!("{icon} {}", self.t(key))));
+        }
+        if !self.calculation_panel_expanded {
+            let address = self.selected_calculation_range().start().to_string();
+            widths.push(separator);
+            widths.push(text_width(address, egui::TextStyle::Body));
+            widths.push(button_width(self.t("calc.expand")));
+        }
+        widths.iter().sum::<f32>() + spacing.item_spacing.x * (widths.len() - 1) as f32
     }
 
     /// ```text

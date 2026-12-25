@@ -1,5 +1,18 @@
 # Edit入力バー・値編集の設計契約
 
+## 要約
+
+| 項目 | 内容 |
+| --- | --- |
+| 目的 | 表計算ソフトのformula bar相当の操作性を、値と式を混ぜない形で提供する |
+| 状態 | 設計確定（#321）。実装は #322〜#324 |
+| 最終確認日 | 2026-12-25 |
+| 関連文書 | [`CALCULATION_REFERENCES.md`](CALCULATION_REFERENCES.md)、[`COMMAND_REGISTRY.md`](COMMAND_REGISTRY.md)、[`GUI_FOUNDATIONS.md`](GUI_FOUNDATIONS.md)、[`DATA_MODEL_PRINCIPLES.md`](DATA_MODEL_PRINCIPLES.md)、[`CODE_EDITOR.md`](CODE_EDITOR.md) |
+| 対象範囲 | Value Bar、Calculation Bar、両者のdraft・commit・focus・選択移動・multi-selection表示 |
+| 対象外 | 関数の計算規則（[`CALCULATION_LIBRARY.md`](CALCULATION_LIBRARY.md)）、Code buffer内の編集（[`CODE_EDITOR.md`](CODE_EDITOR.md)） |
+
+採用案は **案A: Value BarとCalculation Barを常時別欄にし、draftの種類も分ける** です。単一欄に切り替える案や、先頭記号 `=` で自動判定する案は、`=A1+B1` を値として扱う原則を壊すため採用しません。
+
 ## 目的
 
 表計算ソフトのformula bar相当の操作性を提供しつつ、Rowlyでは**値と式を同じ欄に混ぜません**。
@@ -103,6 +116,47 @@ Value / Calculation / DerivedをUI上で明確に区別します。
 ```
 
 同値でも別概念です。
+
+## 設計案の比較
+
+| 案 | 内容 | 原則との適合 | #322〜#324への影響 | 主なリスク | 判定 |
+| --- | --- | --- | --- | --- | --- |
+| A | 2欄を常時表示し、Value draftとRule draftを分ける | 適合。値と式が別の欄・別のdraftになる | #322はInlineCellDraftを再利用、#323は別のRule draftを作る。役割が分かれる | 画面の縦幅を2行分使う | **採用** |
+| B | 1欄で、表示モードをValue/Calculationで切り替える | 部分適合。同じ欄を時間差で共有し、切替時に誤ってdraftを確定しやすい | #322と#323が同じ入力欄を奪い合い、draftの所有者が曖昧になる | 切替漏れで式を値として確定する | 却下 |
+| C | 1欄で、先頭 `=` を式と判定する | 不適合。`=A1+B1` がValueでも式になり得る | #322のValue契約を崩す | 既存CSVの値を式として誤解釈する | 却下 |
+
+## 採用案の決定
+
+1. Value BarとCalculation Barは、常時別の欄として並べます。
+2. Value Barは、選択cellのraw stringだけを扱います。入力内容を式へ変換しません。
+3. Calculation Barは、選択targetのbinding式だけを扱います。式が無いtargetでは空欄を表示します。
+4. Value Barのdraftは、InlineCellDraftと同じ型・同じ契約を使います（新しいdraft型を作りません）。
+5. Calculation Barのdraftは、rule draftとして別の型で持ちます。apply時にbinding validationを通します。
+6. 2つのdraftは同時に存在できます。ただし、どちらか一方をcommitしてから他方を開始するかは、#322と#323の実装で決めます（未解決事項を参照）。
+
+## #322〜#324への依存
+
+| Issue | このIssueが受け取る決定 | 依存の向き |
+| --- | --- | --- |
+| #322 Value Bar | Value Barはraw stringのみ。InlineCellDraft契約を再利用。`=` で式に変換しない | #321の決定に依存する |
+| #323 Calculation Bar | Calculation Barはbinding式のみ。rule draftとして別管理。fresh resultは答え欄で表示し、式欄へ混ぜない | #321と#322のdraft分離に依存する |
+| #324 GUI | F2、Value Bar focus、Calculation Bar focusは、Command Registry経由で登録。Alt KeyTipsから到達できる | #322と#323のCommandが決まってから登録する |
+
+実装順は #322 → #323 → #324 とします。#322と#323は、同じ入力欄を編集させないため、同じファイルへ同時に変更を入れないようにします。
+
+## リスクと対策
+
+| リスク | 対策 |
+| --- | --- |
+| Value BarとCalculation Barのdraftが同時に残り、どちらを確定するか分からなくなる | 2つのdraftは別の型で持つ。selection移動時は両方を同じ規則で検査する（後述「selection移動」） |
+| 式欄の誤入力を値として保存する | Calculation Barのdraftは、binding validationが通るまでcommitしない |
+| 答え欄の値を利用者が式として編集してしまう | 答え欄は読み取り専用とし、Calculation Barへ値を書き込まない |
+| multi-selectionで式が一部だけ一致する | 式も値と同じ規則で扱う（後述「multi-selection」） |
+
+## 未解決事項
+
+- 両draftが同時に存在するときの確定順（Value先か、Calculation先か）は、#322と#323の実装時に決めます。決定は本書へ追記し、その時点で採用案の節を更新します。
+- multi-selectionでbindingが全て同じ場合の表示（式を表示するか、非値表示にするか）は、#323で決めます。既定は非値表示です。
 
 ## テスト
 

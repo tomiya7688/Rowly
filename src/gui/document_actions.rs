@@ -2,6 +2,7 @@ use eframe::egui;
 use std::path::PathBuf;
 
 use crate::process::calculation::CalculationEngine;
+use crate::process::transition_guard::TransitionDecision;
 
 use crate::project::SourceKind;
 
@@ -137,7 +138,7 @@ impl RowlyApp {
 
     // {
     //   責務: [save_csv: 開いているdocumentを保存し結果をstatusへ表示する。]
-    //   処理: [CsvDocument::saveを呼び、保存先またはerrorをstatusへ設定する。]
+    //   処理: [CsvDocument::saveを呼び、保存先またはerrorをstatusへ設定する。保存先未割当なら呼び出し側がSave As画面を開くため呼ばれない。]
     //   引数: [self: 保存対象documentを保持する画面状態。]
     //   戻り値: [(): 保存成否をstatusへ反映する。]
     // }
@@ -189,7 +190,7 @@ impl RowlyApp {
 
     // {
     //   責務: [open_project_source: project内のsourceを切り替え、計算規則とCSVを再読込する。]
-    //   処理: [未保存変更を検査し、ProjectSessionからdocumentとCalculationEngineを復元する。]
+    //   処理: [Transition Guardで未保存変更を検査し、ProjectSessionからdocumentとCalculationEngineを復元する。]
     //   引数: [source_id: 開くsource ID。 previous_source_id: 失敗時に戻すsource ID。 ctx: watcher通知用context。]
     //   戻り値: [(): 成功時にsourceを置換し、失敗時は現在のsourceを保つ。]
     // }
@@ -199,10 +200,8 @@ impl RowlyApp {
         previous_source_id: Option<&str>,
         ctx: &egui::Context,
     ) {
-        let has_unsaved_changes = self.calculation_bindings_dirty
-            || self.code_buffer_dirty
-            || self.document.as_ref().is_some_and(CsvDocument::is_dirty);
-        if has_unsaved_changes {
+        // 未保存判定はTransition Guardへ任せる
+        if self.discard_decision() != TransitionDecision::Clean {
             self.set_status("project.save_before_switch", &[]);
             self.project_source_id = previous_source_id.map(str::to_owned);
             return;

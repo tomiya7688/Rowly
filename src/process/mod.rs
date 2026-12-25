@@ -33,6 +33,7 @@ pub mod profile;
 pub mod remove_duplicates;
 pub mod sort_rows;
 pub mod text_transform;
+pub mod transition_guard;
 mod validation;
 pub mod view_filter;
 pub mod view_style;

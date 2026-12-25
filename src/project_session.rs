@@ -24,7 +24,7 @@ use tempfile::TempDir;
 use thiserror::Error;
 
 use crate::{
-    process::CsvDocument,
+    process::{CsvDocument, resolved_path},
     project::{ProjectError, RowlyProject, write_project_file_atomic},
     project_init::{self, ProjectInitError},
     rowlyx::{RowlyxArchive, RowlyxError, pack_project},
@@ -461,12 +461,12 @@ impl ProjectSession {
 
 impl ProjectSession {
     // {
-    //   "責務": { "save_source_as": "project sourceのdocumentを別pathへ保存し、manifestの参照を付け替える" },
+    //   "責務": { "save_source_as": "project sourceのdocumentをproject内の別pathへ保存し、manifestの参照を付け替える" },
     //   "処理": ["指定先の現在内容を控える", "backingを変えずにCSVを書く", "manifestのsource pathを更新して保存する", "documentのbackingを付け替える", "途中で失敗したら指定先とmanifestを元へ戻す"],
     //   "引数": { "source_id": "開いているsourceのstable id", "document": "そのsourceのdocument", "target": "保存先" },
     //   "戻り値": [],
     //   "副作用": { "file": "CSVとmanifest（packageはarchiveも）を更新する。元のCSVは変更しない" },
-    //   "エラー": { "ProjectSessionError": "source不明、CSVまたはmanifestの書き込み失敗、rollback失敗" }
+    //   "エラー": { "ProjectSessionError": "source不明、保存先がproject外、CSVまたはmanifestの書き込み失敗、rollback失敗" }
     // }
     pub(crate) fn save_source_as(
         &mut self,
@@ -480,7 +480,13 @@ impl ProjectSession {
             .iter()
             .position(|source| source.id == source_id)
             .ok_or_else(|| ProjectSessionError::SourceNotFound(source_id.to_owned()))?;
-        let reference = self.source_reference(target)?;
+        // project外はexportとして扱うため、参照の付け替えは受け付けない
+        let reference =
+            self.source_reference(target)
+                .ok_or_else(|| ProjectSessionError::Snapshot {
+                    path: target.display().to_string(),
+                    message: "target is outside the project".to_owned(),
+                })?;
         let target_snapshot = ProjectFileSnapshot::capture(target)?;
         // backingを変えないコピーとして先に書き、projectの更新に失敗したら取り消せるようにする
         document.save_copy(target)?;
@@ -503,33 +509,30 @@ impl ProjectSession {
     }
 
     // {
-    //   "責務": { "source_reference": "保存先をmanifestへ記録するpath表記にする" },
-    //   "処理": ["保存先とmanifestの親を絶対pathにする", "project内なら`/`区切りの相対path、外なら絶対pathを返す"],
+    //   "責務": { "source_reference": "保存先がproject内かを判定し、manifestへ記録するpath表記にする" },
+    //   "処理": ["保存先とproject rootを実体の位置へ解決する", "root配下なら`/`区切りの相対pathを返す"],
     //   "引数": { "target": "保存先" },
-    //   "戻り値": { "path": "manifestに記録するpath" },
-    //   "エラー": { "ProjectSessionError": "絶対pathを解決できない" }
+    //   "戻り値": { "path": "project内なら相対path、project外ならNone" }
     // }
-    fn source_reference(&self, target: &Path) -> Result<PathBuf, ProjectSessionError> {
-        let absolute = |path: &Path| {
-            std::path::absolute(path).map_err(|error| ProjectSessionError::Snapshot {
-                path: path.display().to_string(),
-                message: error.to_string(),
-            })
+    pub(crate) fn source_reference(&self, target: &Path) -> Option<PathBuf> {
+        // `..`やsymlinkで外へ出る指定を、文字列の前方一致でproject内と誤認しない
+        let root = self.working_directory();
+        let root = if root.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            root
         };
-        let target = absolute(target)?;
-        let manifest = absolute(self.manifest_path())?;
-        let relative = manifest
-            .parent()
-            .and_then(|root| target.strip_prefix(root).ok());
-        Ok(match relative {
-            Some(relative) => relative
+        let root = fs::canonicalize(root).ok()?;
+        let target = resolved_path(target);
+        let relative = target.strip_prefix(&root).ok()?;
+        Some(
+            relative
                 .components()
                 .map(|component| component.as_os_str().to_string_lossy())
                 .collect::<Vec<_>>()
                 .join("/")
                 .into(),
-            None => target,
-        })
+        )
     }
 }
 

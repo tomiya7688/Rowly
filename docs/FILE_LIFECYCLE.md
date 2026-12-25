@@ -185,8 +185,10 @@ file.save_copy
 
 - `save_copy`の戻り値は`Result<(), DocumentError>`です。
 - 競合draftは、local側の値が現在のtableへ再適用されていない場合に`Blocked`とします。
-- projectのsourceとして開いたdocumentのSave Asは許可します。新しいpathへ保存し、同じ操作でmanifestのsource pathを付け替えます（`save_as_project_source`）。どちらかの書き込みに失敗した場合は、両方とも変更前に戻します。
-- 付け替え後のpathは、project内ならmanifest基準の相対path、外なら絶対pathで記録します。元のCSVは変更しません。`.rowlyx`ではproject外の参照と、参照されなくなった元のCSVはarchiveに含まれません。
+- projectのsourceとして開いたdocumentのSave Asは、保存先がprojectのfolder内か外かで動きを分けます（`save_as_project_source`）。
+  - project外はExportです。コピーを書くだけで、projectは変えません（backing・manifestは元のままで、新しいfileはprojectに入りません）。
+  - project内は参照を付け替えます。CSVの保存とmanifestのsource path更新（相対path）を行い、どちらかに失敗した場合は両方とも変更前に戻します。元のCSVは変更しません。
+  - `.rowlyx`のprojectのfolderは、session中の展開先workspaceです。
 - Save Copyはbackingもprojectも変更しません。
 - Windowsのhard linkは、同一実体として検出しません。
 

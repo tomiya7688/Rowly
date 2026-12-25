@@ -2848,7 +2848,7 @@ pub(crate) fn is_same_file(left: &Path, right: &Path) -> bool {
 //   "引数": { "path": "解決するpath" },
 //   "戻り値": { "resolved": "比較用のpath" }
 // }
-fn resolved_path(path: &Path) -> PathBuf {
+pub(crate) fn resolved_path(path: &Path) -> PathBuf {
     if let Ok(resolved) = std::fs::canonicalize(path) {
         return resolved;
     }

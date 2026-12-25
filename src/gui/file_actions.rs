@@ -289,7 +289,7 @@ impl RowlyApp {
 
     // {
     //   "責務": { "submit_save": "入力された保存先へ別名保存かコピー保存を実行する" },
-    //   "処理": ["Guard経由で実行する", "project sourceの別名保存はprojectの参照も付け替える", "上書き確認が必要なら画面を開き直す", "別名保存の成功後は監視先を付け替える"],
+    //   "処理": ["Guard経由で実行する", "project sourceの別名保存はproject内なら参照も付け替え、project外ならコピー保存として扱う", "上書き確認が必要なら画面を開き直す", "別名保存の成功後は監視先を付け替える"],
     //   "引数": { "self": "画面状態", "ctx": "egui context", "copy": "コピー保存ならtrue", "path": "入力されたpath", "overwrite": "上書き確認済みか" },
     //   "戻り値": []
     // }
@@ -306,20 +306,22 @@ impl RowlyApp {
         let in_project = project.is_some();
         let result = match project {
             _ if copy => transition_guard::save_copy(document, flags, &target, overwrite)
+                .map(|decision| (decision, true))
                 .map_err(|error| error.to_string()),
             Some((session, source_id)) => transition_guard::save_as_project_source(
                 session, source_id, document, flags, &target, overwrite,
             )
             .map_err(|error| error.to_string()),
             None => transition_guard::save_as(document, flags, &target, overwrite)
+                .map(|decision| (decision, false))
                 .map_err(|error| error.to_string()),
         };
         let shown = target.display().to_string();
         match result {
-            Ok(TransitionDecision::Clean) if copy => {
+            Ok((TransitionDecision::Clean, true)) => {
                 self.set_status("file.copy_saved", &[("path", &shown)]);
             }
-            Ok(TransitionDecision::Clean) => {
+            Ok((TransitionDecision::Clean, false)) => {
                 let repaint_context = ctx.clone();
                 let watcher = CsvFileWatcher::new(document.path(), move || {
                     repaint_context.request_repaint();
@@ -342,14 +344,14 @@ impl RowlyApp {
                     }
                 }
             }
-            Ok(TransitionDecision::NeedsConfirmation(_)) => {
+            Ok((TransitionDecision::NeedsConfirmation(_), _)) => {
                 self.file_dialog = Some(FileDialog::Save {
                     copy,
                     confirm: Some(path.clone()),
                     path,
                 });
             }
-            Ok(TransitionDecision::Blocked(reason)) => self.set_status(block_key(reason), &[]),
+            Ok((TransitionDecision::Blocked(reason), _)) => self.set_status(block_key(reason), &[]),
             Err(error) => self.set_status("error.save_failed", &[("error", &error)]),
         }
     }

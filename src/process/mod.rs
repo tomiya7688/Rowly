@@ -51,6 +51,7 @@ pub use diff::{
     Alignment, CellMerge, DiffChange, DiffKind, MergeKind, MergeSide, TableDiff, ThreeWayDiff,
     diff_tables, diff_three_way,
 };
+pub(crate) use document::resolved_path;
 pub use document::{
     CsvDocument, DocumentError, ExternalCellConflict, ExternalConflictDraft,
     ExternalStructureConflict,

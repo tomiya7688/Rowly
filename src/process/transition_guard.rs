@@ -171,9 +171,9 @@ pub fn save_as(
 
 // {
 //   "責務": { "save_as_project_source": "Guardを通してからproject sourceのfile.save_asを実行する" },
-//   "処理": ["Guardで判定する", "現在のbackingと同じ実体ならsave、それ以外はCSVの保存とmanifestの参照更新をまとめて行う"],
+//   "処理": ["Guardで判定する", "現在のbackingと同じ実体ならsaveする", "project外ならsave_copyでexportし、projectは変えない", "project内ならCSVの保存とmanifestの参照更新をまとめて行う"],
 //   "引数": { "session": "開いているproject", "source_id": "documentのsource id", "document": "保存するdocument", "flags": "作業状態", "target": "保存先", "overwrite": "上書き確認済みか" },
-//   "戻り値": { "decision": "Cleanなら保存済み。それ以外は何も書いていない" },
+//   "戻り値": { "decision": "Cleanなら保存済み。それ以外は何も書いていない", "exported": "project外へのコピーだけを書いたらtrue" },
 //   "エラー": { "ProjectSessionError": "CSVまたはprojectの書き込みに失敗した。両方とも変更前のまま" }
 // }
 pub fn save_as_project_source(
@@ -183,7 +183,7 @@ pub fn save_as_project_source(
     flags: SessionFlags,
     target: &Path,
     overwrite: bool,
-) -> Result<TransitionDecision, ProjectSessionError> {
+) -> Result<(TransitionDecision, bool), ProjectSessionError> {
     let decision = transition_guard(
         Some(document),
         flags,
@@ -195,11 +195,15 @@ pub fn save_as_project_source(
             .is_some_and(|backing| is_same_file(backing, target));
         if same {
             document.save()?;
+        } else if session.source_reference(target).is_none() {
+            // project外はexport。backingもmanifestも変えない
+            let decision = save_copy(document, flags, target, overwrite)?;
+            return Ok((decision, true));
         } else {
             session.save_source_as(source_id, document, target)?;
         }
     }
-    Ok(decision)
+    Ok((decision, false))
 }
 
 // {
@@ -383,11 +387,49 @@ mod tests {
             false,
         )
         .unwrap();
-        assert_eq!(decision, TransitionDecision::Clean);
+        assert_eq!(decision, (TransitionDecision::Clean, false));
         assert_eq!(document.backing_path(), Some(target.as_path()));
         let saved = RowlyProject::load(session.manifest_path()).unwrap();
         assert_eq!(saved.sources[0].path, PathBuf::from("renamed.csv"));
         assert_eq!(fs::read_to_string(&target).unwrap(), "h\na\n");
+    }
+
+    // {
+    //   "責務": { "project_save_as_outside_exports": "project外へのSave AsとSave Copyがprojectを変えないことを確認する" },
+    //   "処理": ["`..`を含むproject外へSave Asする", "Save Copyも実行し、manifest・backing・参照を確認する"],
+    //   "引数": {},
+    //   "戻り値": []
+    // }
+    #[test]
+    fn project_save_as_outside_exports() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("project");
+        fs::create_dir(&root).unwrap();
+        let (mut session, mut document) = project_fixture(&root);
+        let source = root.join("data.csv");
+        let before = fs::read(session.manifest_path()).unwrap();
+        let target = root.join("..").join("exported.csv");
+        let decision = save_as_project_source(
+            &mut session,
+            "data",
+            &mut document,
+            SessionFlags::default(),
+            &target,
+            false,
+        )
+        .unwrap();
+        assert_eq!(decision, (TransitionDecision::Clean, true));
+        let copy = directory.path().join("copy.csv");
+        assert_eq!(
+            save_copy(&document, SessionFlags::default(), &copy, false).unwrap(),
+            TransitionDecision::Clean
+        );
+        assert_eq!(fs::read_to_string(&target).unwrap(), "h\na\n");
+        assert_eq!(fs::read_to_string(&copy).unwrap(), "h\na\n");
+        assert_eq!(fs::read(session.manifest_path()).unwrap(), before);
+        assert_eq!(document.backing_path(), Some(source.as_path()));
+        assert_eq!(session.project().sources[0].path, PathBuf::from("data.csv"));
+        assert!(!session.is_dirty());
     }
 
     // {

@@ -1,5 +1,14 @@
 # 明示データ変換の設計契約
 
+## 要約
+
+- 対象は、正本CSVを変えるデータ変換です。View順の反映、Trim、大文字小文字変換、Split Column、Combine Columns、Remove Duplicates、Filter結果の削除を含みます。親Issueは #311 です。
+- View操作（Sort・Filter・表示書式）は非破壊です。正本を変えるのは、利用者が明示したデータ変換Commandだけです。
+- 採用案は、操作別のplannerを残し、その上に共通の変更計画（`TransformPlan`）を置く案です。StateStamp確認・preview・validation・構造変更通知・1 Undoのcommitを一箇所にまとめます（[共通契約](#変更計画の共通契約311で採用)）。
+- 操作別の実装契約は、Trim/Case（#313）、Remove Duplicates（#315）、Split/Combine（#314）、View Sort（#312）の各節にあります。GUI接続は #316 の範囲です。
+- 状態: 1.0の方針として確定。最終確認日: 2026-12-25。
+- 関連文書: [SESSION_STATE_TRANSITIONS.md](SESSION_STATE_TRANSITIONS.md)（StateStamp）、[COMMAND_REGISTRY.md](COMMAND_REGISTRY.md)、[UNDO_HISTORY.md](UNDO_HISTORY.md)、[DATA_MODEL_PRINCIPLES.md](DATA_MODEL_PRINCIPLES.md)。
+
 ## 目的
 
 Filter / Sort / formatは非破壊Viewですが、実務ではCSVそのものを整形・並べ替え・分割・重複除去したい場合があります。
@@ -14,6 +23,66 @@ Filter / Sort / formatは非破壊Viewですが、実務ではCSVそのものを
 4. 実行前に変更計画を作る。
 5. 1操作 = 1 Undo。
 6. 複数sourceはOperationIdでatomic。
+
+## 変更計画の共通契約（#311で採用）
+
+### 検討した案
+
+| 案 | 内容 | AGENTS.md原則との適合 | #314・#316への影響 | 主なリスク | 判定 |
+| --- | --- | --- | --- | --- | --- |
+| A 操作別planのまま | 各操作が `plan_*` と `apply_*_plan` を持ち、GUIが操作ごとにpreviewを作る | 適合（原則1・2を満たす） | #314のschema通知と#316のpreview・stale判定が操作数分だけ重複する | atomic・1 Undoの規則が操作ごとにずれる | 不採用 |
+| B 共通エンベロープ | 操作別plannerは残し、共通の `TransformPlan` で包んで共通commitを通す | 適合。StateStamp・preview・commitの規則をprocess境界に一箇所化する | #314は構造変更通知の入口が1つになる。#316はpreview部品を1つ作ればよい | 共通型の抽象化が早すぎる。移行中は二経路が残る | **採用** |
+| C DSL一括実行（dry-runフラグ） | 変換をDSLの実行に寄せ、dry-runの結果をpreviewにする | DSLも同じ境界を通せば適合 | #316のGUIはdry-run結果を表示するだけになる。stale判定をCommandの外で持つ必要がある | planとcommitの分離が弱く、atomicの証明が難しい。GUIとの状態管理が二重になる | 不採用 |
+
+### 採用案（B）の契約
+
+1. 全ての明示データ変換は、正本を変える前に `TransformPlan` を作ります。
+2. `TransformPlan` は次の項目を持ちます。
+
+| 項目 | 内容 |
+| --- | --- |
+| `operation` | 操作種別。`apply_view_order`、`text_transform`、`split_column`、`combine_columns`、`remove_duplicates`、`delete_filtered_rows` のいずれか |
+| `stamp` | 作成時の `StateStamp`（DataContextId、関係するSourceInstanceId、DocumentRevision、WorkspaceRevision） |
+| `payload` | 操作別の計画。既存の `plan_*` の結果をそのまま入れる |
+| `preview` | 変更cell数、削除row数、追加・削除column数、source別件数 |
+| `validation` | 全cellの検証結果。失敗したplanは確定できない |
+| `structure_changes` | header・schemaの変更を表すChangeSet。値だけの変更では空 |
+| `danger` | 危険操作フラグ。`delete_filtered_rows` だけが `true` |
+
+3. 確定（commit）は共通関数だけが行い、次の順に進みます。どこかで失敗したら、正本・履歴・dirtyを一切変えません。
+   1. `stamp` と現在のStateStampを比較する。不一致なら計画を捨て、再計画を求める。
+   2. `payload` を作り直し、計画と一致するか確認する。一致しなければ拒否する。
+   3. `validation` を確認する。失敗なら拒否する。
+   4. 1つのtransactionで適用する。
+   5. Undoを1件として記録する。
+4. 変更が0件なら、履歴もdirtyも変えません（既存の契約を維持します）。
+5. 操作固有の規則（Splitの区切り、Remove Duplicatesのraw比較など）は `payload` 側に残し、共通エンベロープへ持ち込みません。
+6. 各変換は [Command Registry](COMMAND_REGISTRY.md) に1つのCommandとして登録し、Alt KeyTipsから到達できるようにします。`delete_filtered_rows` は危険操作として別Commandにし、別の表示と確認を行います。
+7. GUI・CLI・DSLは、同じ `TransformPlan` の経路を通します。
+
+### 既存実装との関係
+
+- #312〜#315の `plan_*` と `apply_*_plan` は変更しません。`payload` として包むだけで、挙動は変えません。
+- 共通のエンベロープ型と共通commitは、#316の着手前に追加します。移行は後続Issueとして起票し、Issue番号は未採番です。
+- 移行中は、新しいCommandだけが共通経路を使います。既存の4操作は移行Issueで置き換えます。二経路が残る期間は、この節に移行状況を書きます。
+
+### 依存への影響
+
+- #314: 残りの受け入れ条件（preview後のatomic、header・schema変更通知、依存設定の再解決、1 Undo）を共通経路で満たします。Split/Combine側に通知処理を持たせず、`structure_changes` を構造変更通知（#343）へ渡すだけにします。
+- #316: preview表示、stale警告、確定操作を1つのGUI部品で実装できます。Commandごとの差は、操作名、説明、`danger` フラグだけです。Command RegistryとAlt KeyTipsの規約（#109・#113）に従います。
+- #343（構造変更ChangeSet）: 入口が `structure_changes` の1つになり、依存の再解決を一箇所で扱えます。
+
+### リスクと対策
+
+| リスク | 対策 |
+| --- | --- |
+| 共通型が操作の差を隠す | `payload` は操作別の型にし、共通部分は stamp・preview・validation・commit に限定する |
+| 移行中に二経路が残る | 移行Issueを #316 の前提にし、移行状況をこの節に記録する |
+| 全cellのvalidationで時間がかかる | 既存と同じく全cellを検査する。preview件数は計画時に1回だけ数える |
+
+### 対象外
+
+- multi-sourceの明示的な行移動（redistribution）Command。1.0では扱いません。必要になったら別の設計書で決めます。
 
 ## 1.0基本変換
 
@@ -117,7 +186,7 @@ source B: 40 changes
 
 等を表示できます。
 
-StateStamp変更後の古いplanはcommitしません。
+StateStamp変更後の古いplanはcommitしません。previewの項目は、[変更計画の共通契約](#変更計画の共通契約311で採用)の `preview` と同じです。
 
 ## CLI / DSL
 
@@ -133,6 +202,8 @@ GUI専用にしません。
 - Remove Duplicates raw比較
 - validation failureでpartialなし
 - multi-sourceを暗黙redistributeしない
+- StateStampが古いplanは拒否し、正本・履歴・dirtyを変えない
+- 共通commitの経路で、validation失敗・stale拒否・1 Undoを操作ごとに確認する
 
 この日本語版を明示データ変換の正本とします。
 

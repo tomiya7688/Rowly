@@ -24,6 +24,7 @@ use tempfile::TempDir;
 use thiserror::Error;
 
 use crate::{
+    process::{CsvDocument, resolved_path},
     project::{ProjectError, RowlyProject, write_project_file_atomic},
     project_init::{self, ProjectInitError},
     rowlyx::{RowlyxArchive, RowlyxError, pack_project},
@@ -455,6 +456,102 @@ impl ProjectSession {
             package: data_dirty && matches!(self.backing, ProjectBacking::Package { .. }),
         };
         Ok(())
+    }
+}
+
+impl ProjectSession {
+    // {
+    //   "責務": { "save_source_as": "project sourceのdocumentをproject内の別pathへ保存し、manifestの参照を付け替える" },
+    //   "処理": ["指定先の現在内容を控える", "backingを変えずにCSVを書く", "manifestのsource pathを更新して保存する", "documentのbackingを付け替える", "途中で失敗したら指定先とmanifestを元へ戻す"],
+    //   "引数": { "source_id": "開いているsourceのstable id", "document": "そのsourceのdocument", "target": "保存先" },
+    //   "戻り値": [],
+    //   "副作用": { "file": "CSVとmanifest（packageはarchiveも）を更新する。元のCSVは変更しない" },
+    //   "エラー": { "ProjectSessionError": "source不明、保存先がproject外、CSVまたはmanifestの書き込み失敗、rollback失敗" }
+    // }
+    pub(crate) fn save_source_as(
+        &mut self,
+        source_id: &str,
+        document: &mut CsvDocument,
+        target: &Path,
+    ) -> Result<(), ProjectSessionError> {
+        let index = self
+            .project
+            .sources
+            .iter()
+            .position(|source| source.id == source_id)
+            .ok_or_else(|| ProjectSessionError::SourceNotFound(source_id.to_owned()))?;
+        // project外はexportとして扱うため、参照の付け替えは受け付けない
+        let reference =
+            self.source_reference(target)
+                .ok_or_else(|| ProjectSessionError::Snapshot {
+                    path: target.display().to_string(),
+                    message: "target is outside the project".to_owned(),
+                })?;
+        let target_snapshot = ProjectFileSnapshot::capture(target)?;
+        // backingを変えないコピーとして先に書き、projectの更新に失敗したら取り消せるようにする
+        document.save_copy(target)?;
+
+        let previous_dirty = self.dirty;
+        let previous = std::mem::replace(&mut self.project.sources[index].path, reference);
+        self.mark_structure_or_config_dirty();
+        if let Err(error) = self.save() {
+            self.project.sources[index].path = previous;
+            self.dirty = previous_dirty;
+            return Err(rolled_back(error, target_snapshot.restore()));
+        }
+        if let Err(error) = document.save_as(target) {
+            self.project.sources[index].path = previous;
+            self.mark_structure_or_config_dirty();
+            let restored = self.save().and_then(|()| target_snapshot.restore());
+            return Err(rolled_back(error.into(), restored));
+        }
+        Ok(())
+    }
+
+    // {
+    //   "責務": { "source_reference": "保存先がproject内かを判定し、manifestへ記録するpath表記にする" },
+    //   "処理": ["保存先とproject rootを実体の位置へ解決する", "root配下なら`/`区切りの相対pathを返す"],
+    //   "引数": { "target": "保存先" },
+    //   "戻り値": { "path": "project内なら相対path、project外ならNone" }
+    // }
+    pub(crate) fn source_reference(&self, target: &Path) -> Option<PathBuf> {
+        // `..`やsymlinkで外へ出る指定を、文字列の前方一致でproject内と誤認しない
+        let root = self.working_directory();
+        let root = if root.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            root
+        };
+        let root = fs::canonicalize(root).ok()?;
+        let target = resolved_path(target);
+        let relative = target.strip_prefix(&root).ok()?;
+        Some(
+            relative
+                .components()
+                .map(|component| component.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/")
+                .into(),
+        )
+    }
+}
+
+// {
+//   "責務": { "rolled_back": "取り消しの成否を反映した失敗を作る" },
+//   "処理": ["取り消せたら元の失敗を返し、取り消せなければ両方を示す"],
+//   "引数": { "primary": "元の失敗", "restored": "取り消しの結果" },
+//   "戻り値": { "error": "呼び出し側へ返す失敗" }
+// }
+fn rolled_back(
+    primary: ProjectSessionError,
+    restored: Result<(), ProjectSessionError>,
+) -> ProjectSessionError {
+    match restored {
+        Ok(()) => primary,
+        Err(rollback) => ProjectSessionError::Rollback {
+            primary: primary.to_string(),
+            rollback: rollback.to_string(),
+        },
     }
 }
 

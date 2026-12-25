@@ -3,7 +3,7 @@
 ## 要約
 
 - 目的: 新しいCSVを作成し、編集し、名前を付けて保存する導線の契約を定めます。New CSV、first Save、Save As、Save Copy、Transition Guard、path safetyを対象にします。
-- 状態: 確定（#331の設計トラッカーで採用案を決定。#332は実装済み、#333〜#335は未着手）。
+- 状態: 確定（#331の設計トラッカーで採用案を決定。#332・#333は実装済み、#334・#335は未着手）。
 - 採用案: Save AsとSave Copyを別Commandに分け、保存先の選択・上書き確認・未保存作業の判定を、Command層の1か所（Transition Guard）に集めます。GUI・CLI・DSLは同じCommandを呼びます。
 - 依存: #333はこの契約と#332の`CsvDocument`を前提にします。#334・#335（New Project）はTransition Guardを共有するため、Guardの本体は#333の最初の工程で作ります。
 - 最終確認日: 2026-12-25
@@ -155,7 +155,7 @@ file.save_copy
 | 順 | Issue | 内容 | 先行条件 |
 | --- | --- | --- | --- |
 | 1 | #332 | 保存先未割当の`CsvDocument`、`save_first`、`save_as`（実装済み） | なし |
-| 2 | #333 | Transition Guard（1関数）→ `save_copy` core → `file.new_csv`・`file.save_as`・`file.save_copy`のCommand登録とAlt KeyTips接続 | #332 |
+| 2 | #333 | Transition Guard（1関数）→ `save_copy` core → `file.new_csv`・`file.save_as`・`file.save_copy`のCommand登録とAlt KeyTips接続（実装済み） | #332 |
 | 3 | #334 | New Projectの初期構成（DSL・project tree） | #333のGuard |
 | 4 | #335 | New ProjectのCommand登録とAlt KeyTips接続 | #334 |
 
@@ -176,7 +176,21 @@ file.save_copy
 
 ## 未決事項
 
-- なし（#333の実装で`save_copy`の戻り値の型を決める。設計の変更は不要）。
+- Close・Quit（ウィンドウを閉じる操作）は、まだTransition Guardに接続していません。
+- Alt KeyTipsは経路の登録と表示までで、Alt打鍵による実行は共通のKeyTips実装を待ちます。
+
+## Transition Guardの実装契約（#333）
+
+状態: 実装済み（`src/process/transition_guard.rs`の`transition_guard` / `save_as` / `save_copy`、`CsvDocument::save_copy`）。
+
+- `save_copy`の戻り値は`Result<(), DocumentError>`です。
+- 競合draftは、local側の値が現在のtableへ再適用されていない場合に`Blocked`とします。
+- projectのsourceとして開いたdocumentのSave Asは、保存先がprojectのfolder内か外かで動きを分けます（`save_as_project_source`）。
+  - project外はExportです。コピーを書くだけで、projectは変えません（backing・manifestは元のままで、新しいfileはprojectに入りません）。
+  - project内は参照を付け替えます。CSVの保存とmanifestのsource path更新（相対path）を行い、どちらかに失敗した場合は両方とも変更前に戻します。元のCSVは変更しません。
+  - `.rowlyx`のprojectのfolderは、session中の展開先workspaceです。
+- Save Copyはbackingもprojectも変更しません。
+- Windowsのhard linkは、同一実体として検出しません。
 
 ## 保存先未割当documentの実装契約（#332）
 

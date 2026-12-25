@@ -786,7 +786,10 @@ impl RowlyApp {
     //   戻り値: [(): keyboard inputに応じた画面操作を実行する。]
     // }
     pub(super) fn handle_grid_keys(&mut self, ctx: &egui::Context) {
-        if self.mode != WorkspaceMode::TableEditor || ctx.wants_keyboard_input() {
+        if self.mode != WorkspaceMode::TableEditor
+            || ctx.wants_keyboard_input()
+            || self.file_dialog.is_some()
+        {
             return;
         }
         if self.editing {

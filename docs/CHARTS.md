@@ -1,8 +1,48 @@
 # Chart可視化の設計契約
 
+## 要約
+
+- 目的: 表計算に必要なグラフを、CSVを変更しないView / Derived設定として提供します。
+- 状態: 1.0の方針は確定。Chart定義・描画は実装済み（#302〜#304）。GUI（#305）は未実装です。
+- 最終確認日: 2026-12-25
+- 関連文書: [VIEW_MODEL.md](VIEW_MODEL.md)、[PERSISTENCE_CONTRACT.md](PERSISTENCE_CONTRACT.md)、[DATA_MODEL_PRINCIPLES.md](DATA_MODEL_PRINCIPLES.md)、[GUI_FOUNDATIONS.md](GUI_FOUNDATIONS.md)
+
+本書は #301（設計トラッカー）の正本です。対象範囲はChartの原則・データ元・保存先の決め方までです。対象外は描画の細部（#303）、保存形式（#304）、GUI操作（#305）、出力形式（#309）です。
+
 ## 目的
 
 表計算に必要なグラフを、CSVを変更しないView / Derived設定として提供します。
+
+## 設計判断: Chartのデータ元をどう持つか（#301）
+
+Chartのデータ元（source）は、Viewの絞り込み・並べ替えを反映したい場合があります。候補は次の3つを比べました。
+
+| 案 | 内容 | AGENTS.mdの原則との適合 | #305への影響 | 主なリスク |
+| --- | --- | --- | --- | --- |
+| A. 名前付きViewを参照 | Chartは `view:<名前>` のsource idを持ち、解決時に毎回そのViewを適用する | 適合。CSVは変えず、Viewの正本も1つに保つ | GUIはsource pickerに名前付きViewを出すだけでよい | Viewの改名・削除でChartが休眠する |
+| B. Viewの設定を複製 | Chart定義にFilter・Sortの写しを持つ | 一部適合。CSVは変えないが、Viewのロジックが2か所に分かれる | GUIは複製を編集する経路が別に必要になる | 元のViewと写しがずれる |
+| C. 行の集合を固定 | 作成時の物理行の一覧を持つ | 適合。ただしデータ変更に追従しない | 行の増減をGUIで扱う必要がある | 古い行集合を正常なChartとして描いてしまう |
+
+**採用: 案A（名前付きViewを参照）。** 理由は次のとおりです。
+
+- Viewの定義は名前付きViewだけに置き、Chartは参照だけを持つため、重複が生じません。
+- 既存の「stale / errorは正常Chartとして描かない」（#302）と「定義は消さず休眠させる」（#304）に従えます。
+- 名前付きViewの保存先（#60のgenerated init DSL）をそのまま使えるため、#304の保存形式を変えずに済みます。
+
+### 案Aの規則
+
+1. source idは `view:<名前>` とします。解決側は、そのViewを現在のsourceに適用してから `SourceTable` を作ります（#302の `from_input_rows` を使います）。
+2. Viewが無い・改名された・削除された場合は、`ChartError::Unresolved` で休眠させます。定義は消しません。
+3. bare CSVには名前付きViewが無いため、Chartのsourceは raw range、またはsession内の一時Viewに限ります。一時Viewは保存しません。
+4. Viewの改名は、同じ操作で参照中のChartの名前も更新することを目標にします。これは #245〜#248 の名前付きView側の設計で扱い、本書では未決事項に残します。
+
+### 案Aの影響
+
+- #302・#304の実装は変えずに済みます。`source_id` は既に「意味を解決側が決める文字列」と定めているためです。
+- #305（GUI）は、次を満たす必要があります。
+  - source pickerの候補は、raw range・名前付きView・Group By・Pivotに限る。
+  - 系列の指定は列の見出し（stable identity）で行い、列の位置で行わない。
+  - 新しいsourceの種類を増やす場合は、先に本書を更新します。
 
 ## 1.0基本Chart
 

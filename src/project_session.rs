@@ -24,6 +24,7 @@ use tempfile::TempDir;
 use thiserror::Error;
 
 use crate::{
+    process::CsvDocument,
     project::{ProjectError, RowlyProject, write_project_file_atomic},
     project_init::{self, ProjectInitError},
     rowlyx::{RowlyxArchive, RowlyxError, pack_project},
@@ -455,6 +456,99 @@ impl ProjectSession {
             package: data_dirty && matches!(self.backing, ProjectBacking::Package { .. }),
         };
         Ok(())
+    }
+}
+
+impl ProjectSession {
+    // {
+    //   "責務": { "save_source_as": "project sourceのdocumentを別pathへ保存し、manifestの参照を付け替える" },
+    //   "処理": ["指定先の現在内容を控える", "backingを変えずにCSVを書く", "manifestのsource pathを更新して保存する", "documentのbackingを付け替える", "途中で失敗したら指定先とmanifestを元へ戻す"],
+    //   "引数": { "source_id": "開いているsourceのstable id", "document": "そのsourceのdocument", "target": "保存先" },
+    //   "戻り値": [],
+    //   "副作用": { "file": "CSVとmanifest（packageはarchiveも）を更新する。元のCSVは変更しない" },
+    //   "エラー": { "ProjectSessionError": "source不明、CSVまたはmanifestの書き込み失敗、rollback失敗" }
+    // }
+    pub(crate) fn save_source_as(
+        &mut self,
+        source_id: &str,
+        document: &mut CsvDocument,
+        target: &Path,
+    ) -> Result<(), ProjectSessionError> {
+        let index = self
+            .project
+            .sources
+            .iter()
+            .position(|source| source.id == source_id)
+            .ok_or_else(|| ProjectSessionError::SourceNotFound(source_id.to_owned()))?;
+        let reference = self.source_reference(target)?;
+        let target_snapshot = ProjectFileSnapshot::capture(target)?;
+        // backingを変えないコピーとして先に書き、projectの更新に失敗したら取り消せるようにする
+        document.save_copy(target)?;
+
+        let previous_dirty = self.dirty;
+        let previous = std::mem::replace(&mut self.project.sources[index].path, reference);
+        self.mark_structure_or_config_dirty();
+        if let Err(error) = self.save() {
+            self.project.sources[index].path = previous;
+            self.dirty = previous_dirty;
+            return Err(rolled_back(error, target_snapshot.restore()));
+        }
+        if let Err(error) = document.save_as(target) {
+            self.project.sources[index].path = previous;
+            self.mark_structure_or_config_dirty();
+            let restored = self.save().and_then(|()| target_snapshot.restore());
+            return Err(rolled_back(error.into(), restored));
+        }
+        Ok(())
+    }
+
+    // {
+    //   "責務": { "source_reference": "保存先をmanifestへ記録するpath表記にする" },
+    //   "処理": ["保存先とmanifestの親を絶対pathにする", "project内なら`/`区切りの相対path、外なら絶対pathを返す"],
+    //   "引数": { "target": "保存先" },
+    //   "戻り値": { "path": "manifestに記録するpath" },
+    //   "エラー": { "ProjectSessionError": "絶対pathを解決できない" }
+    // }
+    fn source_reference(&self, target: &Path) -> Result<PathBuf, ProjectSessionError> {
+        let absolute = |path: &Path| {
+            std::path::absolute(path).map_err(|error| ProjectSessionError::Snapshot {
+                path: path.display().to_string(),
+                message: error.to_string(),
+            })
+        };
+        let target = absolute(target)?;
+        let manifest = absolute(self.manifest_path())?;
+        let relative = manifest
+            .parent()
+            .and_then(|root| target.strip_prefix(root).ok());
+        Ok(match relative {
+            Some(relative) => relative
+                .components()
+                .map(|component| component.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/")
+                .into(),
+            None => target,
+        })
+    }
+}
+
+// {
+//   "責務": { "rolled_back": "取り消しの成否を反映した失敗を作る" },
+//   "処理": ["取り消せたら元の失敗を返し、取り消せなければ両方を示す"],
+//   "引数": { "primary": "元の失敗", "restored": "取り消しの結果" },
+//   "戻り値": { "error": "呼び出し側へ返す失敗" }
+// }
+fn rolled_back(
+    primary: ProjectSessionError,
+    restored: Result<(), ProjectSessionError>,
+) -> ProjectSessionError {
+    match restored {
+        Ok(()) => primary,
+        Err(rollback) => ProjectSessionError::Rollback {
+            primary: primary.to_string(),
+            rollback: rollback.to_string(),
+        },
     }
 }
 

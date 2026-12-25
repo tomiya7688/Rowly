@@ -306,10 +306,6 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("blocked.unapplied", "请先应用 CSV 文本更改。"),
     ("blocked.empty_path", "请输入文件路径。"),
     ("blocked.same_file", "这是当前文件，请使用“保存”。"),
-    (
-        "blocked.project_source",
-        "项目数据源不能另存为。请使用“保存副本”。",
-    ),
     ("file.created", "已创建新的 CSV"),
     ("file.copy_saved", "已将副本保存到 {path}"),
     (

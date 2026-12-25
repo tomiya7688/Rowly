@@ -289,9 +289,7 @@ Save As成功時:
 
 ### Project source
 
-stable source_idを持つproject sourceのpath変更は、通常Save AsではなくProject MoveSource Commandを使います。
-
-これによりmanifest、source identity、provenanceを同時に更新します。
+project sourceのSave Asは許可します。stable source_idは変えず、CSVの保存とmanifestのsource path更新を1つの操作として行います。どちらかに失敗した場合は、両方とも変更前に戻します。詳細は[FILE_LIFECYCLE.md](FILE_LIFECYCLE.md)の「Transition Guardの実装契約」を参照してください。
 
 ## 上書き方針
 

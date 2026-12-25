@@ -411,10 +411,6 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "blocked.same_file",
         "Das ist die aktuelle Datei. Verwenden Sie Speichern.",
     ),
-    (
-        "blocked.project_source",
-        "Speichern unter ist für eine Projektquelle nicht verfügbar. Verwenden Sie Kopie speichern.",
-    ),
     ("file.created", "Neue CSV erstellt"),
     ("file.copy_saved", "Kopie unter {path} gespeichert"),
     (

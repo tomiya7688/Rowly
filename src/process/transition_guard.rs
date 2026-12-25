@@ -5,16 +5,16 @@ use std::path::{Path, PathBuf};
 
 use super::document::is_same_file;
 use super::{CsvDocument, DocumentError};
+use crate::project_session::{ProjectSession, ProjectSessionError};
 
 // {
 //   "責務": { "SessionFlags": "document本体に現れないsessionの作業状態を渡す" },
-//   "フィールド": { "unapplied_code": "未適用のCSV text変更があるか", "unsaved_calculations": "未保存の計算定義があるか", "project_source": "documentがprojectのsourceとして開かれているか" }
+//   "フィールド": { "unapplied_code": "未適用のCSV text変更があるか", "unsaved_calculations": "未保存の計算定義があるか" }
 // }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SessionFlags {
     pub unapplied_code: bool,
     pub unsaved_calculations: bool,
-    pub project_source: bool,
 }
 
 // {
@@ -42,7 +42,7 @@ pub enum PendingItem {
 
 // {
 //   "責務": { "BlockReason": "確認を得ても進めない理由を表す" },
-//   "フィールド": { "Conflicts": "未解決の外部変更競合", "UnappliedCode": "未適用textを保存に含められない", "EmptyPath": "保存先が空", "SameFileAsBacking": "コピー先が現在の保存先と同じ", "ProjectSource": "project sourceの保存先は付け替えられない", "NoDocument": "保存するdocumentが無い" }
+//   "フィールド": { "Conflicts": "未解決の外部変更競合", "UnappliedCode": "未適用textを保存に含められない", "EmptyPath": "保存先が空", "SameFileAsBacking": "コピー先が現在の保存先と同じ", "NoDocument": "保存するdocumentが無い" }
 // }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BlockReason {
@@ -50,7 +50,6 @@ pub enum BlockReason {
     UnappliedCode,
     EmptyPath,
     SameFileAsBacking,
-    ProjectSource,
     NoDocument,
 }
 
@@ -101,9 +100,6 @@ pub fn transition_guard(
         } else {
             TransitionDecision::Clean
         };
-    }
-    if !copy && flags.project_source {
-        return TransitionDecision::Blocked(BlockReason::ProjectSource);
     }
     // dangling symlinkも「何かある」とみなす
     if !overwrite && std::fs::symlink_metadata(target).is_ok() {
@@ -174,6 +170,39 @@ pub fn save_as(
 }
 
 // {
+//   "責務": { "save_as_project_source": "Guardを通してからproject sourceのfile.save_asを実行する" },
+//   "処理": ["Guardで判定する", "現在のbackingと同じ実体ならsave、それ以外はCSVの保存とmanifestの参照更新をまとめて行う"],
+//   "引数": { "session": "開いているproject", "source_id": "documentのsource id", "document": "保存するdocument", "flags": "作業状態", "target": "保存先", "overwrite": "上書き確認済みか" },
+//   "戻り値": { "decision": "Cleanなら保存済み。それ以外は何も書いていない" },
+//   "エラー": { "ProjectSessionError": "CSVまたはprojectの書き込みに失敗した。両方とも変更前のまま" }
+// }
+pub fn save_as_project_source(
+    session: &mut ProjectSession,
+    source_id: &str,
+    document: &mut CsvDocument,
+    flags: SessionFlags,
+    target: &Path,
+    overwrite: bool,
+) -> Result<TransitionDecision, ProjectSessionError> {
+    let decision = transition_guard(
+        Some(document),
+        flags,
+        TransitionRequest::SaveAs { target, overwrite },
+    );
+    if decision == TransitionDecision::Clean {
+        let same = document
+            .backing_path()
+            .is_some_and(|backing| is_same_file(backing, target));
+        if same {
+            document.save()?;
+        } else {
+            session.save_source_as(source_id, document, target)?;
+        }
+    }
+    Ok(decision)
+}
+
+// {
 //   "責務": { "save_copy": "Guardを通してからfile.save_copyを実行する" },
 //   "処理": ["Guardで判定し、Cleanのときだけコピーを書く"],
 //   "引数": { "document": "コピー元", "flags": "作業状態", "target": "保存先", "overwrite": "上書き確認済みか" },
@@ -202,6 +231,7 @@ mod tests {
     use std::fs;
 
     use super::*;
+    use crate::project::{ProjectScripts, ProjectSource, RowlyProject, SourceKind};
 
     // {
     //   "責務": { "discard_has_three_outcomes": "破棄判定の確認要否を確認する" },
@@ -260,7 +290,7 @@ mod tests {
 
     // {
     //   "責務": { "save_commands_require_overwrite_and_keep_backing_rules": "上書き確認とbacking変更の規則を確認する" },
-    //   "処理": ["既存fileへのSave As/Save Copy、同じbackingへの保存、project sourceのSave Asを順に検査する"],
+    //   "処理": ["既存fileへのSave As/Save Copy、同じbackingへの保存を順に検査する"],
     //   "引数": {},
     //   "戻り値": []
     // }
@@ -289,14 +319,6 @@ mod tests {
             save_copy(&document, flags, &path, true).unwrap(),
             TransitionDecision::Blocked(BlockReason::SameFileAsBacking)
         );
-        let project = SessionFlags {
-            project_source: true,
-            ..flags
-        };
-        assert_eq!(
-            save_as(&mut document, project, &other, true).unwrap(),
-            TransitionDecision::Blocked(BlockReason::ProjectSource)
-        );
         assert_eq!(
             save_as(&mut document, flags, &path, false).unwrap(),
             TransitionDecision::Clean
@@ -306,5 +328,99 @@ mod tests {
             TransitionDecision::Clean
         );
         assert_eq!(document.backing_path(), Some(other.as_path()));
+    }
+
+    // {
+    //   "責務": { "project_fixture": "source 1件のprojectとそのdocumentを作る" },
+    //   "処理": ["CSVとmanifestを書き、sessionからsourceを開く"],
+    //   "引数": { "root": "project directory" },
+    //   "戻り値": { "session": "project session", "document": "sourceのdocument" }
+    // }
+    fn project_fixture(root: &Path) -> (ProjectSession, CsvDocument) {
+        fs::write(root.join("data.csv"), "h\na\n").unwrap();
+        let project = RowlyProject {
+            name: "Rebind".into(),
+            sources: vec![ProjectSource {
+                id: "data".into(),
+                kind: SourceKind::File,
+                path: "data.csv".into(),
+                recursive: false,
+                search_root: None,
+                schema: None,
+            }],
+            scripts: ProjectScripts {
+                init: "scripts/init.rly".into(),
+                generated: "scripts/generated.rly".into(),
+                user: "scripts/user.rly".into(),
+                macros: "scripts/macros".into(),
+            },
+            history: "history".into(),
+        };
+        let manifest = root.join("project.rwprj");
+        project.save(&manifest).unwrap();
+        let session = ProjectSession::open(&manifest).unwrap();
+        let document = CsvDocument::open(root.join("data.csv")).unwrap();
+        (session, document)
+    }
+
+    // {
+    //   "責務": { "project_save_as_rebinds_source": "project sourceのSave Asが許可され参照が付け替わることを確認する" },
+    //   "処理": ["別名保存し、manifestを読み直して確認する"],
+    //   "引数": {},
+    //   "戻り値": []
+    // }
+    #[test]
+    fn project_save_as_rebinds_source() {
+        let directory = tempfile::tempdir().unwrap();
+        let (mut session, mut document) = project_fixture(directory.path());
+        let target = directory.path().join("renamed.csv");
+        let decision = save_as_project_source(
+            &mut session,
+            "data",
+            &mut document,
+            SessionFlags::default(),
+            &target,
+            false,
+        )
+        .unwrap();
+        assert_eq!(decision, TransitionDecision::Clean);
+        assert_eq!(document.backing_path(), Some(target.as_path()));
+        let saved = RowlyProject::load(session.manifest_path()).unwrap();
+        assert_eq!(saved.sources[0].path, PathBuf::from("renamed.csv"));
+        assert_eq!(fs::read_to_string(&target).unwrap(), "h\na\n");
+    }
+
+    // {
+    //   "責務": { "project_write_failure_changes_nothing": "projectの書き込み失敗時に何も変わらないことを確認する" },
+    //   "処理": ["manifestの位置をdirectoryにして失敗させ、CSV・参照・backingを確認する"],
+    //   "引数": {},
+    //   "戻り値": []
+    // }
+    #[test]
+    fn project_write_failure_changes_nothing() {
+        let directory = tempfile::tempdir().unwrap();
+        let (mut session, mut document) = project_fixture(directory.path());
+        let source = directory.path().join("data.csv");
+        let existing = directory.path().join("existing.csv");
+        fs::write(&existing, "keep\n").unwrap();
+        let manifest = directory.path().join("project.rwprj");
+        fs::remove_file(&manifest).unwrap();
+        fs::create_dir(&manifest).unwrap();
+        for target in [existing.clone(), directory.path().join("new.csv")] {
+            let result = save_as_project_source(
+                &mut session,
+                "data",
+                &mut document,
+                SessionFlags::default(),
+                &target,
+                true,
+            );
+            assert!(result.is_err());
+        }
+        assert_eq!(fs::read_to_string(&existing).unwrap(), "keep\n");
+        assert!(!directory.path().join("new.csv").exists());
+        assert_eq!(document.backing_path(), Some(source.as_path()));
+        assert_eq!(session.project().sources[0].path, PathBuf::from("data.csv"));
+        assert!(!session.is_dirty());
     }
 }

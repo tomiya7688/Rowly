@@ -60,7 +60,6 @@ fn block_key(reason: BlockReason) -> &'static str {
         BlockReason::UnappliedCode => "blocked.unapplied",
         BlockReason::EmptyPath => "blocked.empty_path",
         BlockReason::SameFileAsBacking => "blocked.same_file",
-        BlockReason::ProjectSource => "blocked.project_source",
         BlockReason::NoDocument => "file.nothing_to_save",
     }
 }
@@ -68,7 +67,7 @@ fn block_key(reason: BlockReason) -> &'static str {
 impl RowlyApp {
     // {
     //   "責務": { "session_flags": "Guardへ渡す作業状態を画面状態から集める" },
-    //   "処理": ["未適用text・未保存の計算定義・project sourceの有無を写す"],
+    //   "処理": ["未適用text・未保存の計算定義の有無を写す"],
     //   "引数": { "self": "画面状態" },
     //   "戻り値": { "flags": "作業状態" }
     // }
@@ -76,7 +75,6 @@ impl RowlyApp {
         SessionFlags {
             unapplied_code: self.code_buffer_dirty,
             unsaved_calculations: self.calculation_bindings_dirty,
-            project_source: self.project_session.is_some(),
         }
     }
 
@@ -291,7 +289,7 @@ impl RowlyApp {
 
     // {
     //   "責務": { "submit_save": "入力された保存先へ別名保存かコピー保存を実行する" },
-    //   "処理": ["Guard経由で実行する", "上書き確認が必要なら画面を開き直す", "別名保存の成功後は監視先を付け替える"],
+    //   "処理": ["Guard経由で実行する", "project sourceの別名保存はprojectの参照も付け替える", "上書き確認が必要なら画面を開き直す", "別名保存の成功後は監視先を付け替える"],
     //   "引数": { "self": "画面状態", "ctx": "egui context", "copy": "コピー保存ならtrue", "path": "入力されたpath", "overwrite": "上書き確認済みか" },
     //   "戻り値": []
     // }
@@ -301,10 +299,20 @@ impl RowlyApp {
         let Some(document) = self.document.as_mut() else {
             return self.set_status("file.nothing_to_save", &[]);
         };
-        let result = if copy {
-            transition_guard::save_copy(document, flags, &target, overwrite)
-        } else {
-            transition_guard::save_as(document, flags, &target, overwrite)
+        let project = self
+            .project_session
+            .as_mut()
+            .zip(self.project_source_id.as_deref());
+        let in_project = project.is_some();
+        let result = match project {
+            _ if copy => transition_guard::save_copy(document, flags, &target, overwrite)
+                .map_err(|error| error.to_string()),
+            Some((session, source_id)) => transition_guard::save_as_project_source(
+                session, source_id, document, flags, &target, overwrite,
+            )
+            .map_err(|error| error.to_string()),
+            None => transition_guard::save_as(document, flags, &target, overwrite)
+                .map_err(|error| error.to_string()),
         };
         let shown = target.display().to_string();
         match result {
@@ -316,7 +324,10 @@ impl RowlyApp {
                 let watcher = CsvFileWatcher::new(document.path(), move || {
                     repaint_context.request_repaint();
                 });
-                self.path_input = document.path().display().to_string();
+                // projectを開いている間のpath欄はprojectのpathのままにする
+                if !in_project {
+                    self.path_input = document.path().display().to_string();
+                }
                 match watcher {
                     Ok(watcher) => {
                         self.file_watcher = Some(watcher);
@@ -339,7 +350,7 @@ impl RowlyApp {
                 });
             }
             Ok(TransitionDecision::Blocked(reason)) => self.set_status(block_key(reason), &[]),
-            Err(error) => self.set_status("error.save_failed", &[("error", &error.to_string())]),
+            Err(error) => self.set_status("error.save_failed", &[("error", &error)]),
         }
     }
 

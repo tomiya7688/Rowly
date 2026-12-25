@@ -408,10 +408,6 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ),
     ("blocked.empty_path", "Inserisci un percorso di file."),
     ("blocked.same_file", "È il file attuale. Usa Salva."),
-    (
-        "blocked.project_source",
-        "Salva con nome non è disponibile per una sorgente di progetto. Usa Salva una copia.",
-    ),
     ("file.created", "Nuovo CSV creato"),
     ("file.copy_saved", "Copia salvata in {path}"),
     (

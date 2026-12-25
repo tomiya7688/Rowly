@@ -360,10 +360,6 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "blocked.same_file",
         "現在のファイルです。「保存」を使ってください。",
     ),
-    (
-        "blocked.project_source",
-        "プロジェクトのソースは別名保存できません。「コピーを保存」を使ってください。",
-    ),
     ("file.created", "新しいCSVを作成しました"),
     ("file.copy_saved", "{path} にコピーを保存しました"),
     (

@@ -360,10 +360,6 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("blocked.unapplied", "먼저 CSV 텍스트 변경을 적용하세요."),
     ("blocked.empty_path", "파일 경로를 입력하세요."),
     ("blocked.same_file", "현재 파일입니다. ‘저장’을 사용하세요."),
-    (
-        "blocked.project_source",
-        "프로젝트 소스는 다른 이름으로 저장할 수 없습니다. ‘사본 저장’을 사용하세요.",
-    ),
     ("file.created", "새 CSV를 만들었습니다"),
     ("file.copy_saved", "{path}에 사본을 저장했습니다"),
     (

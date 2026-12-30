@@ -265,8 +265,15 @@ impl CsvDocument {
         headers: &[String],
         keep_source: bool,
     ) -> Result<usize, DocumentError> {
-        let plan = self.plan_split_column(column, delimiter, headers, keep_source)?;
-        self.apply_split_plan(&plan)
+        let plan = self.plan_transform(super::transform_plan::TransformOperation::Split {
+            column,
+            delimiter: delimiter.to_owned(),
+            headers: headers.to_vec(),
+            keep_source,
+        })?;
+        let count = plan.preview().added_columns;
+        self.commit_transform(&plan)?;
+        Ok(count)
     }
 
     /// ```text
@@ -402,8 +409,13 @@ impl CsvDocument {
         header: &str,
         keep_sources: bool,
     ) -> Result<(), DocumentError> {
-        let plan = self.plan_combine_columns(columns, separator, header, keep_sources)?;
-        self.apply_combine_plan(&plan)
+        let plan = self.plan_transform(super::transform_plan::TransformOperation::Combine {
+            columns: columns.to_vec(),
+            separator: separator.to_owned(),
+            header: header.to_owned(),
+            keep_sources,
+        })?;
+        self.commit_transform(&plan)
     }
 
     // {

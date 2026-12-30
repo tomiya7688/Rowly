@@ -60,6 +60,12 @@ Filter / Sort / formatは非破壊Viewですが、実務ではCSVそのものを
 6. 各変換は [Command Registry](COMMAND_REGISTRY.md) に1つのCommandとして登録し、Alt KeyTipsから到達できるようにします。`delete_filtered_rows` は危険操作として別Commandにし、別の表示と確認を行います。
 7. GUI・CLI・DSLは、同じ `TransformPlan` の経路を通します。
 
+### 共通入口の実装
+
+単一の CsvDocument では `plan_transform` が操作別の計画と source 識別子・編集世代を保持します。`commit_transform` は世代と再計画を照合し、一つの transaction で確定します。Undo・Redo・外部同期でも世代は進むため、過去の計画を再利用できません。検証規則が変わった場合も再計画してください。
+
+既存の操作別 API は互換性のため残しています。新しい Command は共通入口を使い、既存の呼び出し元の移行は後続作業で進めます。複数 source の workspace stamp と構造変更通知は #343 と連携して拡張します。
+
 ### 既存実装との関係
 
 - #312〜#315の `plan_*` と `apply_*_plan` は変更しません。`payload` として包むだけで、挙動は変えません。

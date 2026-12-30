@@ -249,6 +249,7 @@ pub(super) struct EditCommand {
 // ]
 // ```
 pub(super) struct EditHistory {
+    revision: u64,
     undo: Vec<EditCommand>,
     redo: Vec<EditCommand>,
     current_state_id: u64,
@@ -260,6 +261,18 @@ pub(super) struct EditHistory {
 }
 
 impl EditHistory {
+    pub(super) fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    pub(super) fn restore_revision_after(&mut self, previous: u64) {
+        self.revision = previous.saturating_add(1);
+    }
+
+    pub(super) fn advance_revision(&mut self) {
+        self.revision = self.revision.saturating_add(1);
+    }
+
     // ```text
     // 責務: [
     // is_dirty: 保存済みCSV状態との相違またはtransaction内のCSV変更操作を判定する
@@ -338,6 +351,7 @@ impl EditHistory {
     // ]
     // ```
     pub(super) fn record(&mut self, operation: EditOperation) {
+        self.advance_revision();
         if operation.is_empty() {
             return;
         }

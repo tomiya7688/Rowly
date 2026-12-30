@@ -21,6 +21,8 @@ use super::{
 };
 
 /// 新規tableに作れるcell数の上限。存在しない大量のcellを仮想的に作らない。
+static NEXT_DOCUMENT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
 const MAX_NEW_TABLE_CELLS: usize = 100_000;
 
 #[derive(Debug)]
@@ -43,6 +45,7 @@ const MAX_NEW_TABLE_CELLS: usize = 100_000;
 /// ]
 /// ```
 pub struct CsvDocument {
+    instance_id: u64,
     path: Option<PathBuf>,
     source_encoding: SourceEncoding,
     table: Table,
@@ -116,6 +119,14 @@ pub enum ExternalStructureConflict {
 }
 
 impl CsvDocument {
+    /// 単一sourceの計画を現在のdocumentと編集世代に結び付ける。
+    pub fn transform_stamp(&self) -> super::transform_plan::StateStamp {
+        super::transform_plan::StateStamp {
+            source_instance: self.instance_id,
+            document_revision: self.history.revision(),
+        }
+    }
+
     /// ```text
     /// 責務: [
     /// create: 指定行からUTF-8 CSVを作成し、保存済み状態のdocumentを返す
@@ -143,6 +154,7 @@ impl CsvDocument {
         let mut history = EditHistory::default();
         history.mark_saved();
         Ok(Self {
+            instance_id: NEXT_DOCUMENT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             path: Some(path),
             source_encoding: SourceEncoding::Utf8,
             baseline: table.clone(),
@@ -173,6 +185,7 @@ impl CsvDocument {
         let mut history = EditHistory::default();
         history.mark_saved();
         Self {
+            instance_id: NEXT_DOCUMENT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             path: None,
             source_encoding: SourceEncoding::Utf8,
             baseline: table.clone(),
@@ -300,6 +313,7 @@ impl CsvDocument {
 
         let baseline = loaded.table.clone();
         Ok(Self {
+            instance_id: NEXT_DOCUMENT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             path: Some(path),
             source_encoding: loaded.encoding,
             table: loaded.table,
@@ -559,6 +573,7 @@ impl CsvDocument {
     }
 
     /// 現在の表を採用するという利用者の明示的な選択で競合を解決する。
+    #[cfg(feature = "gui")]
     pub(crate) fn accept_current_conflict(
         &mut self,
         draft_index: usize,
@@ -1161,6 +1176,7 @@ impl CsvDocument {
         }
 
         self.table = replacement;
+        self.history.advance_revision();
         self.history
             .record(EditOperation::Contents { before, after });
         Ok(())
@@ -1458,6 +1474,9 @@ impl CsvDocument {
             ));
         };
 
+        if !operations.is_empty() {
+            self.history.advance_revision();
+        }
         for operation in operations.iter().rev() {
             if let Err(error) = self.apply_operation(operation, CommandDirection::Undo) {
                 self.history.restore_transaction(operations);
@@ -1565,6 +1584,7 @@ impl CsvDocument {
         }
 
         self.history.commit_undo(command);
+        self.history.advance_revision();
         Ok(true)
     }
 
@@ -1593,6 +1613,7 @@ impl CsvDocument {
         }
 
         self.history.commit_redo(command);
+        self.history.advance_revision();
         Ok(true)
     }
 
@@ -2010,10 +2031,12 @@ impl CsvDocument {
     // }
     fn install_disk_snapshot(&mut self, loaded: crate::data::LoadedCsv) {
         self.table = loaded.table;
+        let previous_revision = self.history.revision();
         self.baseline = self.table.clone();
         self.source_encoding = loaded.encoding;
         self.disk_fingerprint = loaded.fingerprint;
         self.history = EditHistory::default();
+        self.history.restore_revision_after(previous_revision);
         self.history.mark_saved();
     }
 

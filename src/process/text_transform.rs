@@ -328,8 +328,16 @@ impl CsvDocument {
         target: TransformTarget,
         transform: TextTransform,
     ) -> Result<usize, DocumentError> {
-        let plan = self.plan_text_transform(target, transform)?;
-        self.apply_text_transform_plan(&plan)
+        if self.transaction_active() {
+            let plan = self.plan_text_transform(target, transform)?;
+            return self.apply_text_transform_plan(&plan);
+        }
+        let plan = self.plan_transform(super::transform_plan::TransformOperation::Text(
+            target, transform,
+        ))?;
+        let count = plan.preview().changed_cells;
+        self.commit_transform(&plan)?;
+        Ok(count)
     }
 }
 

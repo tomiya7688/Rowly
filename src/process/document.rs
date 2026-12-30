@@ -2615,6 +2615,15 @@ fn merge_row_only_changes(
 
     let local_delta = analyze_row_delta(baseline, local)?;
     let disk_delta = analyze_row_delta(baseline, disk)?;
+    // 同じ基準cellを異なる値へ変更した場合は自動統合を拒否する。
+    if local_delta.cell_changes.iter().any(|(cell, value)| {
+        disk_delta
+            .cell_changes
+            .get(cell)
+            .is_some_and(|disk_value| disk_value != value)
+    }) {
+        return Err(ExternalStructureConflict::DuplicateRowsAmbiguous);
+    }
     let mut removed = local_delta.removed.clone();
     removed.extend(disk_delta.removed.iter().copied());
 
@@ -2929,12 +2938,29 @@ mod tests {
     #[test]
     // {
     // 責務: [
-    // create_writes_utf8_csv_and_starts_clean: 新規CSVのUTF-8保存と初期clean状態を確認する
+    // conflicting_cell_changes_preserve_both_values: 同じセルの競合で両方の値が残ることを確認する
     // ]
-    // 引数: [
-    // ]
-    // 戻り値: [
-    // (): 成功時に値を返さない
+    // }
+    fn conflicting_cell_changes_preserve_both_values() {
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("conflict.csv");
+        fs::write(&path, "name,value\na,base\n").unwrap();
+        let mut document = CsvDocument::open(&path).unwrap();
+        document.set_cell(1, 1, "local".to_owned()).unwrap();
+        fs::write(&path, "name,value\na,disk\n").unwrap();
+
+        assert!(document.refresh_if_external_change().unwrap());
+        let drafts = document.external_conflict_drafts();
+        assert_eq!(drafts.len(), 1);
+        assert_eq!(drafts[0].cell_conflicts.len(), 1);
+        assert_eq!(drafts[0].cell_conflicts[0].local, "local");
+        assert_eq!(drafts[0].cell_conflicts[0].disk, "disk");
+    }
+
+    #[test]
+    // {
+    // 責務: [
+    // create_writes_utf8_csv_and_starts_clean: 新規CSVの保存状態を確認する
     // ]
     // }
     fn create_writes_utf8_csv_and_starts_clean() {

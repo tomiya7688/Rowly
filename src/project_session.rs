@@ -487,6 +487,12 @@ impl ProjectSession {
                     path: target.display().to_string(),
                     message: "target is outside the project".to_owned(),
                 })?;
+        if self.dirty.structure_or_config || self.staged_init.is_some() {
+            return Err(ProjectSessionError::SaveConfigurationFirst);
+        }
+        // 参照と書き込みに同じ解決済みパスを使う。
+        let resolved_target = resolved_path(target);
+        let target = resolved_target.as_path();
         let target_snapshot = ProjectFileSnapshot::capture(target)?;
         // backingを変えないコピーとして先に書き、projectの更新に失敗したら取り消せるようにする
         document.save_copy(target)?;
@@ -590,6 +596,8 @@ pub enum ProjectSessionError {
     Document(#[from] crate::process::DocumentError),
     #[error(transparent)]
     Calculation(#[from] crate::process::calculation::CalculationError),
+    #[error("save project settings before changing the source path")]
+    SaveConfigurationFirst,
     #[error("project source `{0}` does not exist")]
     SourceNotFound(String),
     #[error("project source `{0}` is a directory; open a file source instead")]

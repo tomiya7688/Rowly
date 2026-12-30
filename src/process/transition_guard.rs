@@ -84,6 +84,9 @@ pub fn transition_guard(
     let Some(document) = document else {
         return TransitionDecision::Blocked(BlockReason::NoDocument);
     };
+    if document.has_unresolved_conflicts() {
+        return TransitionDecision::Blocked(BlockReason::Conflicts);
+    }
     if flags.unapplied_code {
         return TransitionDecision::Blocked(BlockReason::UnappliedCode);
     }
@@ -184,6 +187,14 @@ pub fn save_as_project_source(
     target: &Path,
     overwrite: bool,
 ) -> Result<(TransitionDecision, bool), ProjectSessionError> {
+    if crate::process::document::is_same_file(session.backing_path(), target)
+        || crate::process::document::is_same_file(session.manifest_path(), target)
+    {
+        return Ok((
+            TransitionDecision::Blocked(BlockReason::SameFileAsBacking),
+            false,
+        ));
+    }
     let decision = transition_guard(
         Some(document),
         flags,
@@ -388,7 +399,11 @@ mod tests {
         )
         .unwrap();
         assert_eq!(decision, (TransitionDecision::Clean, false));
-        assert_eq!(document.backing_path(), Some(target.as_path()));
+        assert!(
+            document
+                .backing_path()
+                .is_some_and(|path| is_same_file(path, &target))
+        );
         let saved = RowlyProject::load(session.manifest_path()).unwrap();
         assert_eq!(saved.sources[0].path, PathBuf::from("renamed.csv"));
         assert_eq!(fs::read_to_string(&target).unwrap(), "h\na\n");

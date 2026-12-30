@@ -128,6 +128,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("file.nothing_to_save", "Нет CSV для сохранения"),
     ("file.saved", "Сохранён {path}"),
     ("conflict.heading", "Конфликты внешних изменений ({count})"),
+    ("conflict.accept_current", "Оставить текущую таблицу"),
     ("conflict.item", "Конфликт {number}"),
     (
         "conflict.structural",
@@ -358,7 +359,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("command.save_as.name", "Сохранить как"),
     (
         "command.save_as.description",
-        "Сохраняет по выбранному пути и далее использует его.",
+        "Сохраняет по выбранному пути. Вне проекта сохраняет копию и оставляет текущий файл.",
     ),
     ("command.save_copy.name", "Сохранить копию"),
     (

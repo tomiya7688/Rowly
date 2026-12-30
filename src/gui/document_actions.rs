@@ -17,6 +17,14 @@ impl RowlyApp {
     //   エラー: [open・CSV text取得・file watcher開始の失敗をstatusへ表示する。]
     // }
     pub(super) fn open_csv(&mut self, ctx: &egui::Context) {
+        if self
+            .document
+            .as_ref()
+            .is_some_and(CsvDocument::has_unresolved_conflicts)
+        {
+            self.set_status("blocked.conflicts", &[]);
+            return;
+        }
         let path = PathBuf::from(self.path_input.trim());
         if path.extension().is_some_and(|extension| {
             extension.eq_ignore_ascii_case("rwprj") || extension.eq_ignore_ascii_case("rowlyx")
@@ -158,7 +166,7 @@ impl RowlyApp {
         self.set_status("file.saved", &[("path", &saved_path)]);
     }
 
-    fn save_project_calculations(&mut self) -> bool {
+    pub(super) fn save_project_calculations(&mut self) -> bool {
         let (Some(session), Some(source_id), Some(document)) = (
             self.project_session.as_mut(),
             self.project_source_id.as_deref(),
@@ -201,6 +209,13 @@ impl RowlyApp {
         ctx: &egui::Context,
     ) {
         // 未保存判定はTransition Guardへ任せる
+        if self.discard_decision()
+            == TransitionDecision::Blocked(crate::process::transition_guard::BlockReason::Conflicts)
+        {
+            self.set_status("blocked.conflicts", &[]);
+            self.project_source_id = previous_source_id.map(str::to_owned);
+            return;
+        }
         if self.discard_decision() != TransitionDecision::Clean {
             self.set_status("project.save_before_switch", &[]);
             self.project_source_id = previous_source_id.map(str::to_owned);

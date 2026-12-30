@@ -419,21 +419,13 @@ impl CsvDocument {
     }
 
     // {
-    //   "責務": { "has_unresolved_conflicts": "local側の値が現在のtableへ戻されていない競合draftがあるか返す" },
-    //   "処理": ["構造競合はtable全体、cell競合は各cellをdraftのlocal値と比べる"],
+    //   "責務": { "has_unresolved_conflicts": "明示的に解決されていない競合draftがあるか返す" },
+    //   "処理": ["保留中の競合draftがあるか確認する"],
     //   "引数": {},
     //   "戻り値": { "unresolved": "1件でも未解決ならtrue" }
     // }
     pub(crate) fn has_unresolved_conflicts(&self) -> bool {
-        self.external_conflicts.iter().any(|draft| {
-            if draft.structural_conflict.is_some() {
-                self.table.rows() != draft.local
-            } else {
-                draft.cell_conflicts.iter().any(|conflict| {
-                    self.table.cell(conflict.row, conflict.column) != Some(conflict.local.as_str())
-                })
-            }
-        })
+        !self.external_conflicts.is_empty()
     }
 
     /// ```text
@@ -489,6 +481,7 @@ impl CsvDocument {
         }
 
         if changes.is_empty() {
+            self.external_conflicts.remove(draft_index);
             return Ok(0);
         }
         self.begin_transaction()?;
@@ -499,6 +492,7 @@ impl CsvDocument {
             }
         }
         self.commit_transaction()?;
+        self.external_conflicts.remove(draft_index);
         Ok(changes.len())
     }
 
@@ -540,6 +534,7 @@ impl CsvDocument {
 
         let local = draft.local.clone();
         if local == self.table.rows() {
+            self.external_conflicts.remove(draft_index);
             return Ok(0);
         }
         self.begin_transaction()?;
@@ -559,7 +554,23 @@ impl CsvDocument {
             inserted: local.clone(),
         }));
         self.commit_transaction()?;
+        self.external_conflicts.remove(draft_index);
         Ok(local.len())
+    }
+
+    /// 現在の表を採用するという利用者の明示的な選択で競合を解決する。
+    pub(crate) fn accept_current_conflict(
+        &mut self,
+        draft_index: usize,
+    ) -> Result<(), DocumentError> {
+        self.ensure_no_transaction("resolve conflict")?;
+        if draft_index >= self.external_conflicts.len() {
+            return Err(DocumentError::ConflictDraft(format!(
+                "draft {draft_index} does not exist"
+            )));
+        }
+        self.external_conflicts.remove(draft_index);
+        Ok(())
     }
 
     /// ```text
@@ -2955,6 +2966,10 @@ mod tests {
         assert_eq!(drafts[0].cell_conflicts.len(), 1);
         assert_eq!(drafts[0].cell_conflicts[0].local, "local");
         assert_eq!(drafts[0].cell_conflicts[0].disk, "disk");
+        assert!(document.has_unresolved_conflicts());
+        document.reapply_local_cell_conflicts(0).unwrap();
+        assert!(!document.has_unresolved_conflicts());
+        assert_eq!(document.cell_a1("B2").unwrap(), Some("local"));
     }
 
     #[test]

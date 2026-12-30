@@ -73,7 +73,7 @@ impl RowlyApp {
     // }
     fn session_flags(&self) -> SessionFlags {
         SessionFlags {
-            unapplied_code: self.code_buffer_dirty,
+            unapplied_code: self.code_buffer_dirty || self.editing,
             unsaved_calculations: self.calculation_bindings_dirty,
         }
     }
@@ -259,6 +259,14 @@ impl RowlyApp {
     //   "副作用": { "session": "diskにはfileを作らない。失敗時は現在のsessionを保つ" }
     // }
     fn create_new_csv(&mut self, rows: usize, columns: usize, header: bool) {
+        if self
+            .document
+            .as_ref()
+            .is_some_and(CsvDocument::has_unresolved_conflicts)
+        {
+            self.set_status("blocked.conflicts", &[]);
+            return;
+        }
         let headers = header.then(|| (0..columns).map(super::column_label).collect());
         let created = CsvDocument::new_blank(rows, columns, headers)
             .and_then(|document| document.csv_text().map(|text| (document, text)));
@@ -272,7 +280,7 @@ impl RowlyApp {
         self.code_buffer = code_buffer;
         self.code_buffer_dirty = false;
         self.document = Some(document);
-        self.view.layout_mut().reset();
+        self.view = super::view_order::ViewOrderState::default();
         self.calculation_engine = CalculationEngine::default();
         self.calculation_editor_target = None;
         self.project_session = None;
@@ -329,6 +337,12 @@ impl RowlyApp {
                 // projectを開いている間のpath欄はprojectのpathのままにする
                 if !in_project {
                     self.path_input = document.path().display().to_string();
+                }
+                if self.project_session.is_some()
+                    && self.calculation_bindings_dirty
+                    && !self.save_project_calculations()
+                {
+                    return;
                 }
                 match watcher {
                     Ok(watcher) => {

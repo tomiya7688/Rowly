@@ -119,6 +119,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("file.nothing_to_save", "There is no CSV to save"),
     ("file.saved", "Saved {path}"),
     ("conflict.heading", "External change conflicts ({count})"),
+    ("conflict.accept_current", "Keep current table"),
     ("conflict.item", "Conflict {number}"),
     (
         "conflict.structural",
@@ -331,7 +332,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("command.save_as.name", "Save As"),
     (
         "command.save_as.description",
-        "Saves to the chosen path and uses it for later saves.",
+        "Saves to the chosen path. Outside the project, saves a copy without changing the current file.",
     ),
     ("command.save_copy.name", "Save a Copy"),
     (

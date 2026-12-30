@@ -119,6 +119,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("file.nothing_to_save", "保存する CSV がありません"),
     ("file.saved", "{path} を保存しました"),
     ("conflict.heading", "外部変更の競合 ({count})"),
+    ("conflict.accept_current", "現在の表を採用"),
     ("conflict.item", "競合 {number}"),
     (
         "conflict.structural",
@@ -319,7 +320,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("command.save_as.name", "名前を付けて保存"),
     (
         "command.save_as.description",
-        "選んだpathへ保存し、以後の保存先にします。",
+        "選んだパスへ保存します。プロジェクト外ではコピーを保存し、現在の保存先は変えません。",
     ),
     ("command.save_copy.name", "コピーを保存"),
     (

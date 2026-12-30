@@ -107,6 +107,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("file.nothing_to_save", "没有可保存的CSV"),
     ("file.saved", "已保存 {path}"),
     ("conflict.heading", "外部更改冲突 ({count})"),
+    ("conflict.accept_current", "保留当前表"),
     ("conflict.item", "冲突 {number}"),
     (
         "conflict.structural",
@@ -277,7 +278,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("command.save_as.name", "另存为"),
     (
         "command.save_as.description",
-        "保存到所选路径，并在以后保存到该处。",
+        "保存到所选路径。在项目外保存副本并保留当前文件。",
     ),
     ("command.save_copy.name", "保存副本"),
     (

@@ -122,6 +122,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("file.nothing_to_save", "저장할 CSV가 없습니다"),
     ("file.saved", "{path}을(를) 저장했습니다"),
     ("conflict.heading", "외부 변경 충돌 ({count})"),
+    ("conflict.accept_current", "현재 표 유지"),
     ("conflict.item", "충돌 {number}"),
     (
         "conflict.structural",
@@ -325,7 +326,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("command.save_as.name", "다른 이름으로 저장"),
     (
         "command.save_as.description",
-        "선택한 경로에 저장하고 이후에도 그곳에 저장합니다.",
+        "선택한 경로에 저장합니다. 프로젝트 밖에서는 사본을 저장하고 현재 파일을 유지합니다.",
     ),
     ("command.save_copy.name", "사본 저장"),
     (

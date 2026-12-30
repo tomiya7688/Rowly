@@ -131,6 +131,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "conflict.heading",
         "Konflikte durch externe Änderungen ({count})",
     ),
+    ("conflict.accept_current", "Aktuelle Tabelle beibehalten"),
     ("conflict.item", "Konflikt {number}"),
     (
         "conflict.structural",
@@ -367,7 +368,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("command.save_as.name", "Speichern unter"),
     (
         "command.save_as.description",
-        "Speichert unter dem gewählten Pfad und verwendet ihn künftig.",
+        "Speichert am gewählten Pfad. Außerhalb des Projekts wird eine Kopie gespeichert und die aktuelle Datei beibehalten.",
     ),
     ("command.save_copy.name", "Kopie speichern"),
     (

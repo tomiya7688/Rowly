@@ -6,12 +6,15 @@ use super::{CommandDefinition, CommandFocus, CommandMode, CommandScope};
 
 // {
 //   責務: [CoreCommand: Registryの最初のadapter接続対象となる既存GUI操作を識別する。],
-//   フィールド: [Open: path欄のCSVを開く, Save: CSVを保存, Undo/Redo: CSV編集履歴の移動, History: 操作履歴パネルの開閉, PasteFormat: 形式を選んで貼り付ける, WrapAll: 全列の折り返し表示を切り替える。]
+//   フィールド: [NewCsv: 保存先未割当のCSVを作る, Open: path欄のCSVを開く, Save: CSVを保存, SaveAs: 保存先を付け替えて保存, SaveCopy: コピーだけを保存, Undo/Redo: CSV編集履歴の移動, History: 操作履歴パネルの開閉, PasteFormat: 形式を選んで貼り付ける, WrapAll: 全列の折り返し表示を切り替える。]
 // }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CoreCommand {
+    NewCsv,
     Open,
     Save,
+    SaveAs,
+    SaveCopy,
     Undo,
     Redo,
     History,
@@ -28,8 +31,11 @@ impl CoreCommand {
     // }
     pub const fn id(self) -> &'static str {
         match self {
+            Self::NewCsv => "file.new_csv",
             Self::Open => "file.open",
             Self::Save => "file.save",
+            Self::SaveAs => "file.save_as",
+            Self::SaveCopy => "file.save_copy",
             Self::Undo => "edit.undo",
             Self::Redo => "edit.redo",
             Self::History => "edit.history",
@@ -40,10 +46,10 @@ impl CoreCommand {
 }
 
 // {
-//   責務: [core_command_definitions: Open/Save/Undo/Redo/History/PasteFormat/WrapAllの共通metadataを作る。],
+//   責務: [core_command_definitions: NewCsv/Open/Save/SaveAs/SaveCopy/Undo/Redo/History/PasteFormat/WrapAllの共通metadataを作る。],
 //   処理: [scope・動的enabled条件・shortcut・Alt階層を各操作へ設定する。],
 //   引数: [],
-//   戻り値: [Vec<CommandDefinition<CoreCommand>>: Registryへ登録する7定義。],
+//   戻り値: [Vec<CommandDefinition<CoreCommand>>: Registryへ登録する10定義。],
 //   補足: [実GUIへ接続する前の契約。text widgetのUndo/RedoはCSV履歴へ渡さない。]
 // }
 pub fn core_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
@@ -148,6 +154,45 @@ pub fn core_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
             keytips_path: &["V", "W"],
             action: CoreCommand::WrapAll,
         },
+        CommandDefinition {
+            id: CoreCommand::NewCsv.id(),
+            name: "新しいCSVを作る",
+            description: "行数と列数を指定して、保存先が未定のCSVを作ります。",
+            category: "ファイル",
+            scope: file_scope,
+            enabled: |_| true,
+            shortcuts: vec![KeyboardShortcut::new(Modifiers::COMMAND, Key::N)],
+            keytips_path: &["F", "N"],
+            action: CoreCommand::NewCsv,
+        },
+        CommandDefinition {
+            id: CoreCommand::SaveAs.id(),
+            name: "名前を付けて保存",
+            description: "選んだpathへ保存し、以後の保存先にします。",
+            category: "ファイル",
+            scope: file_scope,
+            enabled: |context| context.has_document && !context.has_unapplied_csv_text,
+            shortcuts: vec![KeyboardShortcut::new(
+                Modifiers {
+                    shift: true,
+                    ..Modifiers::COMMAND
+                },
+                Key::S,
+            )],
+            keytips_path: &["F", "A"],
+            action: CoreCommand::SaveAs,
+        },
+        CommandDefinition {
+            id: CoreCommand::SaveCopy.id(),
+            name: "コピーを保存",
+            description: "コピーだけを保存します。現在の保存先は変わりません。",
+            category: "ファイル",
+            scope: file_scope,
+            enabled: |context| context.has_document && !context.has_unapplied_csv_text,
+            shortcuts: vec![],
+            keytips_path: &["F", "C"],
+            action: CoreCommand::SaveCopy,
+        },
     ]
 }
 
@@ -172,6 +217,21 @@ pub struct CoreCommandText {
 // }
 pub fn core_command_text(language: Language, command: CoreCommand) -> CoreCommandText {
     let (name, description, category) = match command {
+        CoreCommand::NewCsv => (
+            "command.new_csv.name",
+            "command.new_csv.description",
+            "command.category.file",
+        ),
+        CoreCommand::SaveAs => (
+            "command.save_as.name",
+            "command.save_as.description",
+            "command.category.file",
+        ),
+        CoreCommand::SaveCopy => (
+            "command.save_copy.name",
+            "command.save_copy.description",
+            "command.category.file",
+        ),
         CoreCommand::Open => (
             "command.open.name",
             "command.open.description",

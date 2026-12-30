@@ -114,7 +114,7 @@ mod tests {
     #[test]
     fn filter_matches_name_shortcut_and_keytip() {
         let rows = shortcut_rows(Language::Ja);
-        assert_eq!(filter_shortcut_rows(rows.clone(), "保存").len(), 1);
+        assert_eq!(filter_shortcut_rows(rows.clone(), "保存").len(), 3);
         assert!(!filter_shortcut_rows(rows.clone(), "ctrl+s").is_empty());
         assert_eq!(filter_shortcut_rows(rows.clone(), "alt, e, h").len(), 1);
         assert!(filter_shortcut_rows(rows.clone(), "zzzz").is_empty());

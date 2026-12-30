@@ -22,6 +22,7 @@ impl RowlyApp {
         }
 
         let mut reapply_draft = None;
+        let mut accept_draft = None;
         let language = self.language;
         egui::TopBottomPanel::top("external_conflicts").show(ctx, |ui| {
             ui.heading(tr_args(
@@ -45,6 +46,9 @@ impl RowlyApp {
                                 .id_salt(draft_index)
                                 .default_open(true)
                                 .show(ui, |ui| {
+                                    if ui.button(tr(language, "conflict.accept_current")).clicked() {
+                                        accept_draft = Some(draft_index);
+                                    }
                                     if let Some(reason) = draft.structural_conflict {
                                         ui.label(tr_args(
                                             language,
@@ -112,6 +116,14 @@ impl RowlyApp {
                 });
         });
 
+        if let Some(index) = accept_draft {
+            if let Some(document) = self.document.as_mut() {
+                if let Err(error) = document.accept_current_conflict(index) {
+                    self.set_status("error.reapply_failed", &[("error", &error.to_string())]);
+                }
+            }
+            return;
+        }
         if let Some((draft_index, structural)) = reapply_draft {
             let document = self
                 .document
@@ -139,6 +151,17 @@ impl RowlyApp {
                 }
             };
             self.status = outcome;
+            if !self.code_buffer_dirty {
+                self.refresh_code_buffer();
+            }
+            if let Some(document) = self.document.as_ref() {
+                if let Err(error) = self.calculation_engine.recalculate_all(document) {
+                    self.status = self.status.clone().with_suffix(StatusMessage::new(
+                        "external.calc_failed_suffix",
+                        &[("error", &error.to_string())],
+                    ));
+                }
+            }
         }
     }
 

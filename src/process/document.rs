@@ -418,6 +418,16 @@ impl CsvDocument {
         &self.external_conflicts
     }
 
+    // {
+    //   "責務": { "has_unresolved_conflicts": "明示的に解決されていない競合draftがあるか返す" },
+    //   "処理": ["保留中の競合draftがあるか確認する"],
+    //   "引数": {},
+    //   "戻り値": { "unresolved": "1件でも未解決ならtrue" }
+    // }
+    pub(crate) fn has_unresolved_conflicts(&self) -> bool {
+        !self.external_conflicts.is_empty()
+    }
+
     /// ```text
     /// 責務: [
     /// reapply_local_cell_conflicts: 競合draftのローカルcell値を現在のtableへ再適用する
@@ -471,6 +481,7 @@ impl CsvDocument {
         }
 
         if changes.is_empty() {
+            self.external_conflicts.remove(draft_index);
             return Ok(0);
         }
         self.begin_transaction()?;
@@ -481,6 +492,7 @@ impl CsvDocument {
             }
         }
         self.commit_transaction()?;
+        self.external_conflicts.remove(draft_index);
         Ok(changes.len())
     }
 
@@ -522,6 +534,7 @@ impl CsvDocument {
 
         let local = draft.local.clone();
         if local == self.table.rows() {
+            self.external_conflicts.remove(draft_index);
             return Ok(0);
         }
         self.begin_transaction()?;
@@ -541,7 +554,23 @@ impl CsvDocument {
             inserted: local.clone(),
         }));
         self.commit_transaction()?;
+        self.external_conflicts.remove(draft_index);
         Ok(local.len())
+    }
+
+    /// 現在の表を採用するという利用者の明示的な選択で競合を解決する。
+    pub(crate) fn accept_current_conflict(
+        &mut self,
+        draft_index: usize,
+    ) -> Result<(), DocumentError> {
+        self.ensure_no_transaction("resolve conflict")?;
+        if draft_index >= self.external_conflicts.len() {
+            return Err(DocumentError::ConflictDraft(format!(
+                "draft {draft_index} does not exist"
+            )));
+        }
+        self.external_conflicts.remove(draft_index);
+        Ok(())
     }
 
     /// ```text
@@ -1689,6 +1718,11 @@ impl CsvDocument {
         })?;
         if current != self.disk_fingerprint {
             self.merge_external_disk()?;
+            if self.has_unresolved_conflicts() {
+                return Err(DocumentError::ConflictDraft(
+                    "resolve external conflicts before saving".into(),
+                ));
+            }
             if !self.is_dirty() && self.source_encoding == SourceEncoding::Utf8 {
                 return Ok(());
             }
@@ -1701,6 +1735,11 @@ impl CsvDocument {
                 Ok(fingerprint) => fingerprint,
                 Err(crate::data::CsvIoError::ExternalModification) => {
                     self.merge_external_disk()?;
+                    if self.has_unresolved_conflicts() {
+                        return Err(DocumentError::ConflictDraft(
+                            "resolve external conflicts before saving".into(),
+                        ));
+                    }
                     if self.is_dirty() {
                         return Err(DocumentError::ExternalModification {
                             path: path.display().to_string(),
@@ -1784,6 +1823,33 @@ impl CsvDocument {
         self.source_encoding = SourceEncoding::Utf8;
         self.baseline = self.table.clone();
         self.history.mark_saved();
+        Ok(())
+    }
+
+    /// {
+    ///   "責務": { "save_copy": "現在の内容のコピーを指定先へUTF-8で書き、backingは付け替えない" },
+    ///   "処理": ["transactionが無いことを確認する", "指定先が現在のbackingと同一実体なら拒否する", "save_asと同じ一時file経由の置換で書き込む"],
+    ///   "引数": { "path": "コピーの保存先" },
+    ///   "戻り値": [],
+    ///   "副作用": { "path": "fileを作成または置換する。backing・generation・dirty状態は変えない" },
+    ///   "エラー": { "CopyTargetIsBacking": "保存先が現在のbackingと同じ実体（file.saveを使う）", "Save": "書き込みに失敗した" },
+    ///   "補足": ["既存fileの上書き確認はTransition Guard（transition_guard）が受け持つ"]
+    /// }
+    pub fn save_copy(&self, path: impl AsRef<Path>) -> Result<(), DocumentError> {
+        self.ensure_no_transaction("save_copy")?;
+        let path = path.as_ref();
+        if self
+            .backing_path()
+            .is_some_and(|backing| is_same_file(backing, path))
+        {
+            return Err(DocumentError::CopyTargetIsBacking {
+                path: path.display().to_string(),
+            });
+        }
+        write_csv_utf8(path, &self.table).map_err(|error| DocumentError::Save {
+            path: path.display().to_string(),
+            message: error.to_string(),
+        })?;
         Ok(())
     }
 
@@ -2570,6 +2636,15 @@ fn merge_row_only_changes(
 
     let local_delta = analyze_row_delta(baseline, local)?;
     let disk_delta = analyze_row_delta(baseline, disk)?;
+    // 同じ基準cellを異なる値へ変更した場合は自動統合を拒否する。
+    if local_delta.cell_changes.iter().any(|(cell, value)| {
+        disk_delta
+            .cell_changes
+            .get(cell)
+            .is_some_and(|disk_value| disk_value != value)
+    }) {
+        return Err(ExternalStructureConflict::DuplicateRowsAmbiguous);
+    }
     let mut removed = local_delta.removed.clone();
     removed.extend(disk_delta.removed.iter().copied());
 
@@ -2777,6 +2852,46 @@ fn row_counts(rows: &[Vec<String>]) -> HashMap<&[String], usize> {
     counts
 }
 
+// {
+//   "責務": { "is_same_file": "2つのpathが同じ実体を指すか判定する" },
+//   "処理": ["両方をcanonical path（未作成なら親directoryのcanonical path＋file名）にして比較する", "Unixではdevice番号とinode番号も比較してhard linkを検出する"],
+//   "引数": { "left": "比較する一方のpath", "right": "比較するもう一方のpath" },
+//   "戻り値": { "same": "同じ実体ならtrue" },
+//   "補足": ["Windowsのhard linkは標準libraryで判定できないため検出しない"]
+// }
+pub(crate) fn is_same_file(left: &Path, right: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if let (Ok(left), Ok(right)) = (std::fs::metadata(left), std::fs::metadata(right)) {
+            if left.dev() == right.dev() && left.ino() == right.ino() {
+                return true;
+            }
+        }
+    }
+    resolved_path(left) == resolved_path(right)
+}
+
+// {
+//   "責務": { "resolved_path": "比較用にpathを実体の位置へ解決する" },
+//   "処理": ["存在するpathはcanonical化する", "未作成なら親directoryをcanonical化してfile名を付ける", "どちらも失敗したら元のpathを返す"],
+//   "引数": { "path": "解決するpath" },
+//   "戻り値": { "resolved": "比較用のpath" }
+// }
+pub(crate) fn resolved_path(path: &Path) -> PathBuf {
+    if let Ok(resolved) = std::fs::canonicalize(path) {
+        return resolved;
+    }
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    match (std::fs::canonicalize(parent), path.file_name()) {
+        (Ok(parent), Some(name)) => parent.join(name),
+        _ => path.to_path_buf(),
+    }
+}
+
 #[derive(Debug, Error)]
 /// ```text
 /// 責務: [
@@ -2798,6 +2913,9 @@ pub enum DocumentError {
 
     #[error("`{path}` already exists; the first save does not overwrite an existing file")]
     DestinationExists { path: String },
+
+    #[error("`{path}` is the current file of this document; use file.save instead")]
+    CopyTargetIsBacking { path: String },
 
     #[error("invalid CSV text: {0}")]
     Csv(String),
@@ -2837,6 +2955,32 @@ mod tests {
     use tempfile::tempdir;
 
     use super::*;
+
+    #[test]
+    // {
+    // 責務: [
+    // conflicting_cell_changes_preserve_both_values: 同じセルの競合で両方の値が残ることを確認する
+    // ]
+    // }
+    fn conflicting_cell_changes_preserve_both_values() {
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("conflict.csv");
+        fs::write(&path, "name,value\na,base\n").unwrap();
+        let mut document = CsvDocument::open(&path).unwrap();
+        document.set_cell(1, 1, "local".to_owned()).unwrap();
+        fs::write(&path, "name,value\na,disk\n").unwrap();
+
+        assert!(document.refresh_if_external_change().unwrap());
+        let drafts = document.external_conflict_drafts();
+        assert_eq!(drafts.len(), 1);
+        assert_eq!(drafts[0].cell_conflicts.len(), 1);
+        assert_eq!(drafts[0].cell_conflicts[0].local, "local");
+        assert_eq!(drafts[0].cell_conflicts[0].disk, "disk");
+        assert!(document.has_unresolved_conflicts());
+        document.reapply_local_cell_conflicts(0).unwrap();
+        assert!(!document.has_unresolved_conflicts());
+        assert_eq!(document.cell_a1("B2").unwrap(), Some("local"));
+    }
 
     #[test]
     // {
@@ -3477,5 +3621,53 @@ mod tests {
         let saved_text = std::str::from_utf8(&saved).unwrap();
         assert_eq!(saved_text, source);
         assert_eq!(document.source_encoding(), SourceEncoding::Utf8);
+    }
+
+    // {
+    //   "責務": { "save_copy_keeps_backing_and_dirty_state": "コピーが書かれ、backingとdirty状態と元fileが変わらないことを確認する" },
+    //   "処理": ["編集済みdocumentのコピーを保存し、両fileと状態を検査する"],
+    //   "引数": {},
+    //   "戻り値": []
+    // }
+    #[test]
+    fn save_copy_keeps_backing_and_dirty_state() {
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("data.csv");
+        let copy = directory.path().join("copy.csv");
+        let mut document = CsvDocument::create(&path, vec![vec!["a".to_owned()]]).unwrap();
+        document.set_cell(0, 0, "b".to_owned()).unwrap();
+        document.save_copy(&copy).unwrap();
+        assert_eq!(fs::read_to_string(&copy).unwrap(), "b\n");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "a\n");
+        assert_eq!(document.backing_path(), Some(path.as_path()));
+        assert!(document.is_dirty());
+        // backingのgenerationが変わっていないので、通常のsaveがそのまま成功する
+        document.save().unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "b\n");
+    }
+
+    // {
+    //   "責務": { "save_copy_refuses_the_current_backing": "別表記やhard linkでも現在のbackingと同じ実体へのコピーを拒否することを確認する" },
+    //   "処理": ["同じpath・相対成分を含むpath・hard linkを指定して拒否を確認する"],
+    //   "引数": {},
+    //   "戻り値": []
+    // }
+    #[test]
+    fn save_copy_refuses_the_current_backing() {
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("data.csv");
+        let document = CsvDocument::create(&path, vec![vec!["a".to_owned()]]).unwrap();
+        let mut targets = vec![path.clone(), directory.path().join(".").join("data.csv")];
+        if cfg!(unix) {
+            let link = directory.path().join("link.csv");
+            fs::hard_link(&path, &link).unwrap();
+            targets.push(link);
+        }
+        for target in targets {
+            assert!(matches!(
+                document.save_copy(&target),
+                Err(DocumentError::CopyTargetIsBacking { .. })
+            ));
+        }
     }
 }

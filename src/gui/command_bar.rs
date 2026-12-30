@@ -11,7 +11,7 @@ use super::{
 impl RowlyApp {
     // {
     //   責務: [show_menu: file・edit・help menuを描画し、選択操作を実行する。]
-    //   処理: [menu actionを記録してUI描画後にopen・save・undo・redo・help遷移を呼ぶ。]
+    //   処理: [menu actionを記録してUI描画後にfile系command・undo・redo・help遷移を呼ぶ。]
     //   引数: [self: 表示状態と操作対象document。 ctx: menu描画先。]
     //   戻り値: [(): menu表示と選択された操作を反映する。],
     //   補足: [Open・Save・Undo・Redo・Historyの右側にRegistry由来のshortcutを常に、Alt KeyTipsをAlt押下中だけ淡色で表示する。]
@@ -19,8 +19,7 @@ impl RowlyApp {
     pub(super) fn show_menu(&mut self, ctx: &egui::Context) {
         // Alt押下中だけAlt KeyTipsを表示する（Excelと同じ。入力イベントで再描画される）
         let alt_held = ctx.input(|i| i.modifiers.alt);
-        let mut open_requested = false;
-        let mut save_requested = false;
+        let mut file_command = None;
         let mut calculation_apply_requested = false;
         let mut calculation_recalculate_requested = false;
         let mut calculation_remove_requested = false;
@@ -33,25 +32,25 @@ impl RowlyApp {
                 ui.label(egui::RichText::new("Rowly").strong());
                 ui.separator();
                 ui.menu_button(self.t("menu.file"), |ui| {
-                    if ui
-                        .add(
-                            egui::Button::new(self.t("menu.file.open"))
-                                .shortcut_text(core_key_hint(CoreCommand::Open, alt_held)),
-                        )
-                        .clicked()
-                    {
-                        open_requested = true;
-                        ui.close_menu();
-                    }
-                    if ui
-                        .add(
-                            egui::Button::new(self.t("menu.file.save"))
-                                .shortcut_text(core_key_hint(CoreCommand::Save, alt_held)),
-                        )
-                        .clicked()
-                    {
-                        save_requested = true;
-                        ui.close_menu();
+                    let can_save = self.document.is_some() && !self.code_buffer_dirty;
+                    for (command, key, enabled) in [
+                        (CoreCommand::NewCsv, "menu.file.new_csv", true),
+                        (CoreCommand::Open, "menu.file.open", true),
+                        (CoreCommand::Save, "menu.file.save", can_save),
+                        (CoreCommand::SaveAs, "menu.file.save_as", can_save),
+                        (CoreCommand::SaveCopy, "menu.file.save_copy", can_save),
+                    ] {
+                        if ui
+                            .add_enabled(
+                                enabled,
+                                egui::Button::new(self.t(key))
+                                    .shortcut_text(core_key_hint(command, alt_held)),
+                            )
+                            .clicked()
+                        {
+                            file_command = Some(command);
+                            ui.close_menu();
+                        }
                     }
                 });
                 ui.menu_button(self.t("menu.edit"), |ui| {
@@ -215,11 +214,8 @@ impl RowlyApp {
         if let Some(language) = language_requested {
             self.set_language(language);
         }
-        if open_requested {
-            self.open_csv(ctx);
-        }
-        if save_requested {
-            self.save_csv();
+        if let Some(command) = file_command {
+            self.run_file_command(ctx, command);
         }
         if calculation_apply_requested {
             self.dispatch_calculation_command(CalculationCommand::Bind);
@@ -317,8 +313,7 @@ impl RowlyApp {
                 }
                 if ui
                     .add_enabled(
-                        self.document.is_some()
-                            && !(self.mode == WorkspaceMode::TextEditor && self.code_buffer_dirty),
+                        self.document.is_some() && !self.code_buffer_dirty,
                         egui::Button::new(self.t("toolbar.save")),
                     )
                     .on_hover_text(core_key_hint(CoreCommand::Save, alt_held))
@@ -370,7 +365,7 @@ impl RowlyApp {
             });
         });
         if open_requested {
-            self.open_csv(ctx);
+            self.run_file_command(ctx, CoreCommand::Open);
         }
         if project_source_changed && self.project_source_id != previous_project_source {
             if let Some(source_id) = self.project_source_id.clone() {
@@ -378,7 +373,7 @@ impl RowlyApp {
             }
         }
         if save_requested {
-            self.save_csv();
+            self.run_file_command(ctx, CoreCommand::Save);
         }
         if undo_requested {
             self.undo();

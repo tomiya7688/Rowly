@@ -19,6 +19,8 @@ mod document_actions;
 mod document_editor;
 #[path = "gui/external_changes.rs"]
 mod external_changes;
+#[path = "gui/file_actions.rs"]
+mod file_actions;
 #[path = "gui/fonts.rs"]
 mod fonts;
 
@@ -229,7 +231,7 @@ impl StatusMessage {
 
 // {
 //   責務: [RowlyApp: CSV documentとGUI各画面の状態を保持し、ユーザー操作をprocess APIへ仲介する。]
-//   フィールド: [mode/help_return_mode: 現在画面とhelpからの復帰先。 path_input/reference_input: pathとcell address入力。 code_buffer/code_buffer_dirty: CSV text編集値と未適用状態。 document/file_watcher: 開いたCSVと外部変更監視。 status/zoom: 表示messageと拡大率。 selection/selection_anchor: 選択cellと範囲起点。 editing/edit_value: inline edit状態と入力text。 validation_candidates_open/validation_candidate_index: 入力候補popup状態。 help: help viewer。 view: 表示だけの並べ替え状態と表示行から文書行への対応表。 history_panel_open: 操作履歴パネルの開閉。 paste_format_dialog/paste_format_waiting: 形式を選んで貼り付ける確認画面と、貼り付けイベント待ちの印。 language: 画面の表示言語。]
+//   フィールド: [mode/help_return_mode: 現在画面とhelpからの復帰先。 path_input/reference_input: pathとcell address入力。 code_buffer/code_buffer_dirty: CSV text編集値と未適用状態。 document/file_watcher: 開いたCSVと外部変更監視。 status/zoom: 表示messageと拡大率。 selection/selection_anchor: 選択cellと範囲起点。 editing/edit_value: inline edit状態と入力text。 validation_candidates_open/validation_candidate_index: 入力候補popup状態。 help: help viewer。 view: 表示だけの並べ替え状態と表示行から文書行への対応表。 history_panel_open: 操作履歴パネルの開閉。 paste_format_dialog/paste_format_waiting: 形式を選んで貼り付ける確認画面と、貼り付けイベント待ちの印。 file_dialog: 新規作成・別名保存・コピー保存・破棄確認の画面状態。 language: 画面の表示言語。]
 // }
 pub struct RowlyApp {
     mode: WorkspaceMode,
@@ -261,6 +263,7 @@ pub struct RowlyApp {
     history_panel_open: bool,
     paste_format_dialog: Option<paste_format::PasteFormatDialog>,
     paste_format_waiting: bool,
+    file_dialog: Option<file_actions::FileDialog>,
     language: Language,
 }
 
@@ -303,6 +306,7 @@ impl Default for RowlyApp {
             history_panel_open: false,
             paste_format_dialog: None,
             paste_format_waiting: false,
+            file_dialog: None,
             language,
         }
     }
@@ -542,6 +546,8 @@ impl RowlyApp {
                     ));
                     ui.label(self.t(if self.code_buffer_dirty {
                         "status.code_modified"
+                    } else if document.is_unassigned() {
+                        "status.unassigned"
                     } else if document.is_dirty() {
                         "status.modified"
                     } else {
@@ -567,6 +573,7 @@ impl eframe::App for RowlyApp {
     // }
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_external_changes();
+        self.handle_file_shortcuts(ctx);
         self.handle_grid_keys(ctx);
         self.handle_calculation_shortcuts(ctx);
         self.show_menu(ctx);
@@ -575,6 +582,7 @@ impl eframe::App for RowlyApp {
         self.show_status(ctx);
         self.show_history_panel(ctx);
         self.show_paste_format_dialog(ctx);
+        self.show_file_dialog(ctx);
         self.show_workspace(ctx);
     }
 }

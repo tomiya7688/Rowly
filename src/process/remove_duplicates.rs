@@ -282,8 +282,14 @@ impl CsvDocument {
         key_columns: &[usize],
         policy: KeepPolicy,
     ) -> Result<usize, DocumentError> {
-        let plan = self.plan_remove_duplicates(key_columns, policy)?;
-        self.apply_duplicate_plan(&plan)
+        let plan =
+            self.plan_transform(super::transform_plan::TransformOperation::RemoveDuplicates(
+                key_columns.to_vec(),
+                policy,
+            ))?;
+        let count = plan.preview().removed_rows;
+        self.commit_transform(&plan)?;
+        Ok(count)
     }
 }
 

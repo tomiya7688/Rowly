@@ -298,8 +298,16 @@ impl CsvDocument {
     /// ]
     /// ```
     pub fn sort_rows(&mut self, keys: &[SortKey]) -> Result<usize, DocumentError> {
-        let plan = self.plan_sort_rows(keys)?;
-        self.apply_row_order_plan(&plan)
+        if self.transaction_active() {
+            let plan = self.plan_sort_rows(keys)?;
+            return self.apply_row_order_plan(&plan);
+        }
+        let plan = self.plan_transform(super::transform_plan::TransformOperation::Sort(
+            keys.to_vec(),
+        ))?;
+        let count = self.plan_sort_rows(keys)?.moved_count();
+        self.commit_transform(&plan)?;
+        Ok(count)
     }
 }
 

@@ -151,6 +151,17 @@ impl RowlyApp {
                 }
             };
             self.status = outcome;
+            if !self.code_buffer_dirty {
+                self.refresh_code_buffer();
+            }
+            if let Some(document) = self.document.as_ref() {
+                if let Err(error) = self.calculation_engine.recalculate_all(document) {
+                    self.status = self.status.clone().with_suffix(StatusMessage::new(
+                        "external.calc_failed_suffix",
+                        &[("error", &error.to_string())],
+                    ));
+                }
+            }
         }
     }
 

@@ -1718,6 +1718,11 @@ impl CsvDocument {
         })?;
         if current != self.disk_fingerprint {
             self.merge_external_disk()?;
+            if self.has_unresolved_conflicts() {
+                return Err(DocumentError::ConflictDraft(
+                    "resolve external conflicts before saving".into(),
+                ));
+            }
             if !self.is_dirty() && self.source_encoding == SourceEncoding::Utf8 {
                 return Ok(());
             }
@@ -1730,6 +1735,11 @@ impl CsvDocument {
                 Ok(fingerprint) => fingerprint,
                 Err(crate::data::CsvIoError::ExternalModification) => {
                     self.merge_external_disk()?;
+                    if self.has_unresolved_conflicts() {
+                        return Err(DocumentError::ConflictDraft(
+                            "resolve external conflicts before saving".into(),
+                        ));
+                    }
                     if self.is_dirty() {
                         return Err(DocumentError::ExternalModification {
                             path: path.display().to_string(),

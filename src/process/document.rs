@@ -2960,7 +2960,12 @@ mod tests {
     #[test]
     // {
     // 責務: [
-    // create_writes_utf8_csv_and_starts_clean: 新規CSVの保存状態を確認する
+    // create_writes_utf8_csv_and_starts_clean: 新規CSVのUTF-8保存と初期clean状態を確認する
+    // ]
+    // 引数: [
+    // ]
+    // 戻り値: [
+    // (): 成功時に値を返さない
     // ]
     // }
     fn create_writes_utf8_csv_and_starts_clean() {

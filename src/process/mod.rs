@@ -26,6 +26,7 @@ mod document;
 pub mod fill;
 mod history;
 mod metadata;
+pub mod new_project;
 pub mod paste_special;
 pub mod pivot;
 pub mod print_layout;

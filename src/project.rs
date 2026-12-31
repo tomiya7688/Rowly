@@ -175,6 +175,18 @@ impl RowlyProject {
     /// エラー: [ProjectError: model不正、JSON表現不能なpath、またはmanifest file writeの失敗]
     /// ```
     pub fn save(&self, project_path: impl AsRef<Path>) -> Result<(), ProjectError> {
+        let bytes = self.to_manifest_bytes()?;
+        write_project_file_atomic(project_path.as_ref(), &bytes)
+    }
+
+    // {
+    //   "責務": { "to_manifest_bytes": "検証済みのproject modelをmanifest JSONのbytesにする" },
+    //   "処理": ["modelをvalidateする", "pretty JSONへ変換する"],
+    //   "引数": {},
+    //   "戻り値": { "bytes": "manifest fileの内容" },
+    //   "エラー": { "ProjectError": "model不正、またはJSONで表現できないpath" }
+    // }
+    pub(crate) fn to_manifest_bytes(&self) -> Result<Vec<u8>, ProjectError> {
         self.validate()?;
         let mut sources = Vec::with_capacity(self.sources.len());
         for (source_index, source) in self.sources.iter().enumerate() {
@@ -210,10 +222,7 @@ impl RowlyProject {
             },
             "history": manifest_path_text(&self.history, "history")?,
         });
-        let bytes = serde_json::to_vec_pretty(&value)
-            .map_err(|error| ProjectError::Schema(error.to_string()))?;
-        let path = project_path.as_ref();
-        write_project_file_atomic(path, &bytes)
+        serde_json::to_vec_pretty(&value).map_err(|error| ProjectError::Schema(error.to_string()))
     }
 
     /// ```text

@@ -3,7 +3,7 @@
 ## 要約
 
 - 目的: 新しいCSVを作成し、編集し、名前を付けて保存する導線の契約を定めます。New CSV、first Save、Save As、Save Copy、Transition Guard、path safetyを対象にします。
-- 状態: 確定（#331の設計トラッカーで採用案を決定。#332・#333は実装済み、#334・#335は未着手）。
+- 状態: 確定（#331の設計トラッカーで採用案を決定。#332・#333・#334は実装済み、#335は未着手）。
 - 採用案: Save AsとSave Copyを別Commandに分け、保存先の選択・上書き確認・未保存作業の判定を、Command層の1か所（Transition Guard）に集めます。GUI・CLI・DSLは同じCommandを呼びます。
 - 依存: #333はこの契約と#332の`CsvDocument`を前提にします。#334・#335（New Project）はTransition Guardを共有するため、Guardの本体は#333の最初の工程で作ります。
 - 最終確認日: 2026-12-25

@@ -167,6 +167,17 @@ bare CSVでは、Viewer設定と入力規則はsession-onlyで、Project用の�
 
 GUI実操作の確認は、Windows/Ubuntuの必須CI（`.github/workflows/ci.yml`）とは別に報告します。CIが成功しても、GUI実操作の合格にはしません。
 
+## New Projectの実装契約（#334）
+
+状態: 実装済み（`src/process/new_project.rs` の `create_project`）。Command登録とGUI接続は#335の範囲です。
+
+- 置き先の既存directoryとproject名を受け取り、`<置き先>/<名前>/` に作ります。名前は単一のfolder名に限り、区切り文字、`..`、Windowsの予約名などは拒否します。
+- 作るのは `project.rwprj` と `data/scripts/rowlydsl/`（`init.rly`、`init/generated.rly`、`init/user.rly`、`macros/`）です。history directoryは `.rowly/history` を参照するだけで、作りません。
+- folderが既にある場合も使えます。ただし `project.rwprj` か `data/scripts/rowlydsl` があれば拒否し、何も上書きしません。経路にlinkやfileがある場合も拒否します。
+- 最初のsourceには既存CSVを指定できます。copyも変更もせず、project folder内なら相対path、外なら絶対pathで参照します。絶対pathの参照は `.rowlyx` に含まれません。
+- 実行前にTransition Guardの `Discard` 判定を通します。
+- manifestは最後に作ります。失敗した場合は、今回作ったfileとdirectoryだけを削除します。processの強制終了までは保証しません。
+
 ## 未決事項
 
 1. `default_write_target` のmanifestへの保存方法

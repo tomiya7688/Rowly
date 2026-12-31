@@ -29,6 +29,16 @@ use paths::{
 
 const INIT_TEMPLATE: &str = "INCLUDE GENERATED\nINCLUDE USER\n";
 
+// {
+//   "責務": { "initial_script_contents": "新しいprojectのinit.rlyとgenerated.rlyの初期内容を返す" },
+//   "処理": ["initは固定のinclude宣言を使う", "generatedは空の設定をserializeする"],
+//   "引数": {},
+//   "戻り値": ["init.rlyの内容", "generated.rlyの内容"]
+// }
+pub(crate) fn initial_script_contents() -> (&'static str, String) {
+    (INIT_TEMPLATE, ProjectInitConfig::default().serialize())
+}
+
 #[derive(Debug, Clone)]
 // {
 //   責務: [StagedProjectInit: generated.rlyへ未保存のproject init設定と確定先pathを保持する]

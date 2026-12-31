@@ -14,6 +14,7 @@
 //! Series生成はSeriesGeneratorを実装すれば拡張できる（Date series用の境界）
 //! ]
 //! ```
+use super::transform_plan::CommitRequest;
 use super::{CellRange, CellRef, CsvDocument, DocumentError, PlannedChange};
 
 mod series;
@@ -251,25 +252,23 @@ impl CsvDocument {
         })
     }
 
-    /// ```text
-    /// 責務: [
-    /// apply_fill_plan: Fill/Series計画を1回のUndoで適用する
-    /// ]
-    /// 処理: [
-    /// 1: 元cellと対象cellが計画時から変わっていないことを確認し、変わっていれば拒否する
-    /// 2: 値が変わるcellだけをset_cell_valuesで全件検証して書き込む
-    /// ]
-    /// 引数: [
-    /// plan: &FillPlan
-    /// ]
-    /// 戻り値: [
-    /// usize: 変更したcell数
-    /// ]
-    /// エラー: [
-    /// DocumentError: 計画が古い、または検証規則に反する場合（何も変更しない）
-    /// ]
-    /// ```
+    /* {
+      "責務": {"apply_fill_plan": "Fill/Series/貼り付け計画を共通経路で1回のUndoとして適用する"},
+      "処理": ["共通のcommit経路へ計画を渡す"],
+      "引数": {"plan": "適用する計画"},
+      "戻り値": {"result": "成功時の件数。古い計画や検証違反はエラー"}
+    } */
     pub fn apply_fill_plan(&mut self, plan: &FillPlan) -> Result<usize, DocumentError> {
+        self.commit_payload(CommitRequest::Fill(plan))
+    }
+
+    /* {
+      "責務": {"verify_fill_plan": "元cellと対象cellが計画時のままか確認する"},
+      "処理": ["計画が持つ変更前の値を現在のcellと比べる"],
+      "引数": {"plan": "照合する計画"},
+      "戻り値": {"result": "古い計画ならエラー"}
+    } */
+    pub(super) fn verify_fill_plan(&self, plan: &FillPlan) -> Result<(), DocumentError> {
         let stale = plan
             .inputs
             .iter()
@@ -283,6 +282,16 @@ impl CsvDocument {
                 "cells changed after the fill was planned; plan again".into(),
             ));
         }
+        Ok(())
+    }
+
+    /* {
+      "責務": {"write_fill_plan": "値が変わるcellだけを全件検証して書き込む"},
+      "処理": ["照合済みの計画を書き込む。transactionは共通経路が管理する"],
+      "引数": {"plan": "照合済みの計画"},
+      "戻り値": {"result": "件数またはエラー"}
+    } */
+    pub(super) fn write_fill_plan(&mut self, plan: &FillPlan) -> Result<usize, DocumentError> {
         self.set_cell_values(
             plan.cells
                 .iter()

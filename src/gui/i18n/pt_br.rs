@@ -411,4 +411,23 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ),
     ("error.new_failed", "Não foi possível criar o CSV: {error}"),
     ("status.unassigned", "Ainda sem arquivo"),
+    ("menu.file.new_project", "Novo projeto…"),
+    ("command.new_project.name", "Novo projeto"),
+    (
+        "command.new_project.description",
+        "Cria uma nova pasta de projeto no local e com o nome escolhidos.",
+    ),
+    ("file_dialog.new_project.title", "Novo projeto"),
+    ("file_dialog.new_project.parent", "Pasta de destino"),
+    ("file_dialog.new_project.name", "Nome do projeto"),
+    (
+        "file_dialog.new_project.add_current",
+        "Adicionar o CSV atual",
+    ),
+    ("file_dialog.new_project.preview", "Será criado:"),
+    (
+        "error.new_project_failed",
+        "Não foi possível criar o projeto: {error}",
+    ),
+    ("project.created", "Projeto criado em {path}"),
 ];

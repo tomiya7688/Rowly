@@ -3,7 +3,7 @@
 ## 要約
 
 - 目的: 新しいCSVを作成し、編集し、名前を付けて保存する導線の契約を定めます。New CSV、first Save、Save As、Save Copy、Transition Guard、path safetyを対象にします。
-- 状態: 確定（#331の設計トラッカーで採用案を決定。#332・#333・#334は実装済み、#335は未着手）。
+- 状態: 確定（#331の設計トラッカーで採用案を決定。#332〜#335は実装済み）。
 - 採用案: Save AsとSave Copyを別Commandに分け、保存先の選択・上書き確認・未保存作業の判定を、Command層の1か所（Transition Guard）に集めます。GUI・CLI・DSLは同じCommandを呼びます。
 - 依存: #333はこの契約と#332の`CsvDocument`を前提にします。#334・#335（New Project）はTransition Guardを共有するため、Guardの本体は#333の最初の工程で作ります。
 - 最終確認日: 2026-12-25
@@ -134,6 +134,13 @@ Project作成はCSV作成とは別Commandです。
 既存CSVをProjectへ追加する場合もsource identity / project rootを明示します。
 
 New Projectの初期構成は[PROJECT_API_AND_INIT_DSL.md](PROJECT_API_AND_INIT_DSL.md)の#334設計に従います。Transition Guardは本文書の契約をそのまま使います。
+
+GUI（#335、`src/gui/new_project.rs`）の動きは次のとおりです。
+
+- `project.new`（File → New Project、Ctrl+Shift+N、F → P）は、Guardを通してから入力画面を開きます。
+- 置き先のfolderと名前はpathの文字入力で指定します。作成する項目をpreviewし、衝突などのerrorは画面内に表示して入力を残します。上書きの操作はありません。
+- 現在のCSVの追加は任意です。保存先未割当のCSVと、`.rowlyx` の一時workspace内のCSVは追加できません。
+- sourceを追加した場合は作成したprojectを開きます。sourceの無いprojectは現状のGUIで開けないため、現在のsessionを保ち、作成先を表示します。
 
 ## コマンド
 

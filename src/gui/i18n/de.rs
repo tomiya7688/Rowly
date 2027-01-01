@@ -423,4 +423,23 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "CSV konnte nicht erstellt werden: {error}",
     ),
     ("status.unassigned", "Noch keine Datei"),
+    ("menu.file.new_project", "Neues Projekt…"),
+    ("command.new_project.name", "Neues Projekt"),
+    (
+        "command.new_project.description",
+        "Erstellt einen neuen Projektordner mit dem gewählten Ort und Namen.",
+    ),
+    ("file_dialog.new_project.title", "Neues Projekt"),
+    ("file_dialog.new_project.parent", "Zielordner"),
+    ("file_dialog.new_project.name", "Projektname"),
+    (
+        "file_dialog.new_project.add_current",
+        "Aktuelle CSV hinzufügen",
+    ),
+    ("file_dialog.new_project.preview", "Wird erstellt:"),
+    (
+        "error.new_project_failed",
+        "Projekt konnte nicht erstellt werden: {error}",
+    ),
+    ("project.created", "Projekt erstellt: {path}"),
 ];

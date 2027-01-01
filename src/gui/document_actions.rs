@@ -84,7 +84,7 @@ impl RowlyApp {
     //   引数: [path: projectファイル。 ctx: watcher通知用context。]
     //   戻り値: [(): 成功時にdocumentと選択状態を置換し、失敗時はerrorをstatusへ表示する。]
     // }
-    fn open_project(&mut self, path: PathBuf, ctx: &egui::Context) {
+    pub(super) fn open_project(&mut self, path: PathBuf, ctx: &egui::Context) {
         let result = (|| {
             let session = ProjectSession::open(&path).map_err(|error| {
                 StatusMessage::new("error.open_failed", &[("error", &error.to_string())])

@@ -169,7 +169,7 @@ GUI実操作の確認は、Windows/Ubuntuの必須CI（`.github/workflows/ci.yml
 
 ## New Projectの実装契約（#334）
 
-状態: 実装済み（`src/process/new_project.rs` の `create_project`）。Command登録とGUI接続は#335の範囲です。
+状態: 実装済み（`src/process/new_project.rs` の `create_project`）。Command登録とGUI接続（#335）も実装済みで、画面の動きは[FILE_LIFECYCLE.md](FILE_LIFECYCLE.md)の「New Project」にあります。
 
 - 置き先の既存directoryとproject名を受け取り、`<置き先>/<名前>/` に作ります。名前は単一のfolder名に限り、区切り文字、`..`、Windowsの予約名などは拒否します。
 - 作るのは `project.rwprj` と `data/scripts/rowlydsl/`（`init.rly`、`init/generated.rly`、`init/user.rly`、`macros/`）です。history directoryは `.rowly/history` を参照するだけで、作りません。

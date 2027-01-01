@@ -6,7 +6,7 @@ use super::{CommandDefinition, CommandFocus, CommandMode, CommandScope};
 
 // {
 //   責務: [CoreCommand: Registryの最初のadapter接続対象となる既存GUI操作を識別する。],
-//   フィールド: [NewCsv: 保存先未割当のCSVを作る, Open: path欄のCSVを開く, Save: CSVを保存, SaveAs: 保存先を付け替えて保存, SaveCopy: コピーだけを保存, Undo/Redo: CSV編集履歴の移動, History: 操作履歴パネルの開閉, PasteFormat: 形式を選んで貼り付ける, WrapAll: 全列の折り返し表示を切り替える。]
+//   フィールド: [NewCsv: 保存先未割当のCSVを作る, Open: path欄のCSVを開く, Save: CSVを保存, SaveAs: 保存先を付け替えて保存, SaveCopy: コピーだけを保存, Undo/Redo: CSV編集履歴の移動, History: 操作履歴パネルの開閉, PasteFormat: 形式を選んで貼り付ける, WrapAll: 全列の折り返し表示を切り替える, NewProject: 新しいProjectを作る。]
 // }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CoreCommand {
@@ -20,6 +20,7 @@ pub enum CoreCommand {
     History,
     PasteFormat,
     WrapAll,
+    NewProject,
 }
 
 impl CoreCommand {
@@ -41,15 +42,16 @@ impl CoreCommand {
             Self::History => "edit.history",
             Self::PasteFormat => "edit.paste_format",
             Self::WrapAll => "view.wrap_all",
+            Self::NewProject => "project.new",
         }
     }
 }
 
 // {
-//   責務: [core_command_definitions: NewCsv/Open/Save/SaveAs/SaveCopy/Undo/Redo/History/PasteFormat/WrapAllの共通metadataを作る。],
+//   責務: [core_command_definitions: NewCsv/Open/Save/SaveAs/SaveCopy/Undo/Redo/History/PasteFormat/WrapAll/NewProjectの共通metadataを作る。],
 //   処理: [scope・動的enabled条件・shortcut・Alt階層を各操作へ設定する。],
 //   引数: [],
-//   戻り値: [Vec<CommandDefinition<CoreCommand>>: Registryへ登録する10定義。],
+//   戻り値: [Vec<CommandDefinition<CoreCommand>>: Registryへ登録する11定義。],
 //   補足: [実GUIへ接続する前の契約。text widgetのUndo/RedoはCSV履歴へ渡さない。]
 // }
 pub fn core_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
@@ -193,6 +195,23 @@ pub fn core_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
             keytips_path: &["F", "C"],
             action: CoreCommand::SaveCopy,
         },
+        CommandDefinition {
+            id: CoreCommand::NewProject.id(),
+            name: "新しいProjectを作る",
+            description: "置き先と名前を指定して、新しいProject folderを作ります。",
+            category: "ファイル",
+            scope: file_scope,
+            enabled: |_| true,
+            shortcuts: vec![KeyboardShortcut::new(
+                Modifiers {
+                    shift: true,
+                    ..Modifiers::COMMAND
+                },
+                Key::N,
+            )],
+            keytips_path: &["F", "P"],
+            action: CoreCommand::NewProject,
+        },
     ]
 }
 
@@ -266,6 +285,11 @@ pub fn core_command_text(language: Language, command: CoreCommand) -> CoreComman
             "table.wrap.all",
             "command.wrap_all.description",
             "command.category.view",
+        ),
+        CoreCommand::NewProject => (
+            "command.new_project.name",
+            "command.new_project.description",
+            "command.category.file",
         ),
     };
     CoreCommandText {

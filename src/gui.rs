@@ -32,6 +32,8 @@ mod help;
 mod history_panel;
 #[path = "gui/i18n.rs"]
 mod i18n;
+#[path = "gui/new_project.rs"]
+mod new_project;
 #[path = "gui/paste_format.rs"]
 mod paste_format;
 #[path = "gui/table_editor.rs"]

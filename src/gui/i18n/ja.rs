@@ -369,4 +369,20 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ),
     ("error.new_failed", "CSVを作成できません: {error}"),
     ("status.unassigned", "保存先未定"),
+    ("menu.file.new_project", "新しいProject…"),
+    ("command.new_project.name", "新しいProjectを作る"),
+    (
+        "command.new_project.description",
+        "置き先と名前を指定して、新しいProject folderを作ります。",
+    ),
+    ("file_dialog.new_project.title", "新しいProject"),
+    ("file_dialog.new_project.parent", "置き先のfolder"),
+    ("file_dialog.new_project.name", "Project名"),
+    ("file_dialog.new_project.add_current", "現在のCSVを追加する"),
+    ("file_dialog.new_project.preview", "作成する内容:"),
+    (
+        "error.new_project_failed",
+        "Projectを作成できません: {error}",
+    ),
+    ("project.created", "{path} にProjectを作成しました"),
 ];

@@ -1,4 +1,4 @@
-//! file系command（新規・開く・保存・別名保存・コピー保存）のGUIアダプタ。
+//! file系command（新規・新規Project・開く・保存・別名保存・コピー保存）のGUIアダプタ。
 //! 可否の判定はTransition Guardに任せ、ここでは引数の収集と結果の表示だけを行う。
 
 use std::path::PathBuf;
@@ -18,17 +18,18 @@ use super::{CellRef, CsvDocument, CsvFileWatcher, RowlyApp, WorkspaceMode};
 
 // {
 //   "責務": { "DiscardNext": "破棄の確認後に続ける操作を表す" },
-//   "フィールド": { "NewCsv": "新規作成画面を開く", "Open": "path欄のfileを開く" }
+//   "フィールド": { "NewCsv": "新規作成画面を開く", "NewProject": "新規Project画面を開く", "Open": "path欄のfileを開く" }
 // }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum DiscardNext {
     NewCsv,
+    NewProject,
     Open,
 }
 
 // {
 //   "責務": { "FileDialog": "file系の確認・入力画面の状態を保持する" },
-//   "フィールド": { "NewCsv": "初期の行数・列数・見出し行の有無", "Save": "保存先入力（copyはコピー保存、confirmは上書き確認待ちのpath）", "Discard": "破棄確認の対象項目と次の操作" }
+//   "フィールド": { "NewCsv": "初期の行数・列数・見出し行の有無", "Save": "保存先入力（copyはコピー保存、confirmは上書き確認待ちのpath）", "Discard": "破棄確認の対象項目と次の操作", "NewProject": "置き先・名前・現在のCSVを追加するか・破棄確認済みか・直前の作成error" }
 // }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum FileDialog {
@@ -46,6 +47,13 @@ pub(super) enum FileDialog {
         items: Vec<PendingItem>,
         next: DiscardNext,
     },
+    NewProject {
+        parent: String,
+        name: String,
+        add_current: bool,
+        confirmed: bool,
+        error: Option<String>,
+    },
 }
 
 // {
@@ -54,7 +62,7 @@ pub(super) enum FileDialog {
 //   "引数": { "reason": "Guardの拒否理由" },
 //   "戻り値": { "key": "カタログのキー" }
 // }
-fn block_key(reason: BlockReason) -> &'static str {
+pub(super) fn block_key(reason: BlockReason) -> &'static str {
     match reason {
         BlockReason::Conflicts => "blocked.conflicts",
         BlockReason::UnappliedCode => "blocked.unapplied",
@@ -71,7 +79,7 @@ impl RowlyApp {
     //   "引数": { "self": "画面状態" },
     //   "戻り値": { "flags": "作業状態" }
     // }
-    fn session_flags(&self) -> SessionFlags {
+    pub(super) fn session_flags(&self) -> SessionFlags {
         SessionFlags {
             unapplied_code: self.code_buffer_dirty || self.editing,
             unsaved_calculations: self.calculation_bindings_dirty,
@@ -134,6 +142,7 @@ impl RowlyApp {
         match registry.dispatch(command.id(), &self.command_context(ctx), |action| *action) {
             Ok(CoreCommand::NewCsv) => self.request_discard(ctx, DiscardNext::NewCsv),
             Ok(CoreCommand::Open) => self.request_discard(ctx, DiscardNext::Open),
+            Ok(CoreCommand::NewProject) => self.request_discard(ctx, DiscardNext::NewProject),
             Ok(CoreCommand::Save) => {
                 // 保存先が未定なら、最初の保存は保存先の入力から始める
                 if self
@@ -186,6 +195,7 @@ impl RowlyApp {
             let context = self.command_context(ctx);
             if let Some(Ok(
                 command @ (CoreCommand::NewCsv
+                | CoreCommand::NewProject
                 | CoreCommand::Open
                 | CoreCommand::Save
                 | CoreCommand::SaveAs),
@@ -204,7 +214,7 @@ impl RowlyApp {
     // }
     fn request_discard(&mut self, ctx: &egui::Context, next: DiscardNext) {
         match self.discard_decision() {
-            TransitionDecision::Clean => self.continue_after_discard(ctx, next),
+            TransitionDecision::Clean => self.continue_after_discard(ctx, next, false),
             TransitionDecision::NeedsConfirmation(items) => {
                 self.file_dialog = Some(FileDialog::Discard { items, next });
             }
@@ -214,11 +224,11 @@ impl RowlyApp {
 
     // {
     //   "責務": { "continue_after_discard": "破棄してよいと決まった後の操作を実行する" },
-    //   "処理": ["新規作成画面を開くか、path欄のfileを開く"],
-    //   "引数": { "self": "画面状態", "ctx": "egui context", "next": "続ける操作" },
+    //   "処理": ["新規作成画面か新規Project画面を開くか、path欄のfileを開く"],
+    //   "引数": { "self": "画面状態", "ctx": "egui context", "next": "続ける操作", "confirmed": "破棄を利用者が確認したか" },
     //   "戻り値": []
     // }
-    fn continue_after_discard(&mut self, ctx: &egui::Context, next: DiscardNext) {
+    fn continue_after_discard(&mut self, ctx: &egui::Context, next: DiscardNext, confirmed: bool) {
         match next {
             DiscardNext::NewCsv => {
                 self.file_dialog = Some(FileDialog::NewCsv {
@@ -227,6 +237,7 @@ impl RowlyApp {
                     header: false,
                 });
             }
+            DiscardNext::NewProject => self.open_new_project_dialog(confirmed),
             DiscardNext::Open => self.open_csv(ctx),
         }
     }
@@ -371,7 +382,7 @@ impl RowlyApp {
     }
 
     // {
-    //   "責務": { "show_file_dialog": "新規作成・保存先入力・破棄確認の画面を描画する" },
+    //   "責務": { "show_file_dialog": "新規作成・新規Project・保存先入力・破棄確認の画面を描画する" },
     //   "処理": ["modalを描画し、確定なら対応する操作を実行する", "Escと取消では何も変えずに閉じる"],
     //   "引数": { "self": "画面状態", "ctx": "描画先" },
     //   "戻り値": []
@@ -435,9 +446,19 @@ impl RowlyApp {
                         }));
                     }
                 }
+                FileDialog::NewProject {
+                    parent,
+                    name,
+                    add_current,
+                    error,
+                    ..
+                } => {
+                    accept |=
+                        self.new_project_fields(ui, parent, name, add_current, error.as_deref());
+                }
             }
             let accept_key = match &dialog {
-                FileDialog::NewCsv { .. } => "file_dialog.create",
+                FileDialog::NewCsv { .. } | FileDialog::NewProject { .. } => "file_dialog.create",
                 FileDialog::Save {
                     confirm: Some(_), ..
                 } => "file_dialog.overwrite",
@@ -472,7 +493,14 @@ impl RowlyApp {
                 let overwrite = confirm.as_deref() == Some(path.as_str());
                 self.submit_save(ctx, copy, path, overwrite);
             }
-            FileDialog::Discard { next, .. } => self.continue_after_discard(ctx, next),
+            FileDialog::Discard { next, .. } => self.continue_after_discard(ctx, next, true),
+            FileDialog::NewProject {
+                parent,
+                name,
+                add_current,
+                confirmed,
+                ..
+            } => self.submit_new_project(ctx, parent, name, add_current, confirmed),
         }
     }
 }

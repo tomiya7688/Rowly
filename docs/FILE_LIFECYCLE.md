@@ -184,7 +184,7 @@ file.save_copy
 ## 未決事項
 
 - Close・Quit（ウィンドウを閉じる操作）は、まだTransition Guardに接続していません。
-- Alt KeyTipsは経路の登録と表示までで、Alt打鍵による実行は共通のKeyTips実装を待ちます。
+- Alt KeyTipsの打鍵による実行は、共通のKeyTips実装(`src/gui/keytips.rs`)が行います。New Projectは Alt → F → P です。
 
 ## Transition Guardの実装契約（#333）
 

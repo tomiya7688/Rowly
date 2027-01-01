@@ -14,11 +14,11 @@ impl RowlyApp {
     //   処理: [menu actionを記録してUI描画後にfile系command・undo・redo・help遷移を呼ぶ。]
     //   引数: [self: 表示状態と操作対象document。 ctx: menu描画先。]
     //   戻り値: [(): menu表示と選択された操作を反映する。],
-    //   補足: [Open・Save・Undo・Redo・Historyの右側にRegistry由来のshortcutを常に、Alt KeyTipsをAlt押下中だけ淡色で表示する。]
+    //   補足: [Open・Save・Undo・Redo・Historyの右側にRegistry由来のshortcutを常に、Alt KeyTipsをAlt押下中とKeyTips mode中だけ淡色で表示する。]
     // }
     pub(super) fn show_menu(&mut self, ctx: &egui::Context) {
-        // Alt押下中だけAlt KeyTipsを表示する（Excelと同じ。入力イベントで再描画される）
-        let alt_held = ctx.input(|i| i.modifiers.alt);
+        // Alt押下中とKeyTips mode中だけAlt KeyTipsを表示する（入力イベントで再描画される）
+        let alt_held = ctx.input(|i| i.modifiers.alt) || self.keytips.is_active();
         let mut file_command = None;
         let mut calculation_apply_requested = false;
         let mut calculation_recalculate_requested = false;
@@ -261,8 +261,8 @@ impl RowlyApp {
         let path_hint = self.t("toolbar.path_hint");
         let table_editor_label = self.t("toolbar.table_editor");
         let text_editor_label = self.t("toolbar.text_editor");
-        // Alt押下中だけAlt KeyTipsを表示する（Excelと同じ。入力イベントで再描画される）
-        let alt_held = ctx.input(|i| i.modifiers.alt);
+        // Alt押下中とKeyTips mode中だけAlt KeyTipsを表示する（入力イベントで再描画される）
+        let alt_held = ctx.input(|i| i.modifiers.alt) || self.keytips.is_active();
         // パス欄以外の部品が使う幅の目安。残りをパス欄へ割り当てる
         let reserved_width = if self.mode == WorkspaceMode::TextEditor {
             700.0

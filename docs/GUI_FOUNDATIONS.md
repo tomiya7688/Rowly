@@ -29,7 +29,7 @@ View/Edit/Codeの3モード、eguiのCSV Spreadsheet Grid、有限範囲の選�
 | Grid | `show_editor_grid`(`table_editor.rs`)による表示、A1表記の `column_label`、inline編集の `begin_edit`、行列の `insert_row`・`delete_row`・`insert_column`・`delete_column`、`undo`・`redo`、`copy_selected_csv_values`。 | 固定ヘッダーを含むスクロール規約の文書化、行数が多い表での描画範囲の限定(可視行だけ生成)の確認。 |
 | 選択 | `RowlyApp::selection`・`selection_anchor`(単一矩形)、`set_selection` と `update_selection` が `row_count`・`column_count` へ制限、`handle_grid_keys` の矢印キー・Shift+矢印。 | Tab/Enter移動、Ctrl+矢印のdata edge移動、行全体・列全体の選択、複数range、logical tableのprovenance付きrange。 |
 | Command Registry | `CommandRegistry`、`core_command_definitions()`(`file.open`・`file.save`・`edit.undo`・`edit.redo`)、`dispatch`、`dispatch_shortcut`。 | GUIはRegistryを参照していません。`command_bar.rs` のmenuと `handle_grid_keys`・`handle_calculation_shortcuts` が個別に直接処理を呼びます。`calculation.*` 4件(`CalculationCommand`)もRegistry未登録です。 |
-| Alt KeyTips | `CommandDefinition::keytips_path` の登録時検証のみ。 | Altの検出、KeyTipsの重ね描き、階層移動、Esc/Alt終了、`Alt → K`。 |
+| Alt KeyTips | `src/gui/keytips.rs` がAlt単独押下・Alt押下中の入力、次のlabelの一覧表示、階層移動、Esc/Alt終了、`core_command_definitions()` の全操作の実行を行います。 | menu上への重ね描き、未登録の操作(計算、モード切替、言語)の経路、`Alt → K`。実OSでの操作確認。 |
 | ショートカット一覧 | なし。 | Registryから生成する一覧画面。 |
 | 到達性の検証 | `tests/gui_command_registry.rs` が登録時の衝突を確認。 | 実GUI由来のCommandを網羅する検証と、CI専用step。`docs/CI.md` に方針はありますが、`.github/workflows/ci.yml` に該当stepはありません。 |
 | 日本語フォント | なし。`Cargo.toml` の `eframe` は `default_fonts` のみで、`src/` にフォント登録処理はありません。 | 日本語フォントの同梱と登録(#230)。 |

@@ -265,6 +265,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("help.shortcuts.col_name", "操作名稱"),
     ("help.shortcuts.col_shortcut", "快速鍵"),
     ("help.shortcuts.col_keytip", "KeyTip"),
+    ("keytips.unassigned", "此按鍵未指派任何操作"),
     ("help.tasks.title", "常見工作"),
     ("help.task.formula", "撰寫公式"),
     ("help.task.cells", "讀取與寫入儲存格的值"),

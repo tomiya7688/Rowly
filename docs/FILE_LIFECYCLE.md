@@ -117,6 +117,9 @@ New CSV / New ProjectもTransition Guardを通します。
   - `NeedsConfirmation(一覧)`: 未保存・未適用の項目を示し、利用者の確認を待つ
   - `Blocked(理由)`: Conflictなどにより、確認でも進めない
 - 利用者が破棄を選ぶまで、sessionとbackingには一切触れません。
+- GUIの確認画面は、Open、新規作成、New Project、source切替で共通です（#216）。破棄と取消に加え、保存で全項目を解消できる場合（保存先があり、未適用の作業が無く、計算定義はProjectを開いているとき）は保存も選べます。保存に成功して未保存が無くなった場合だけ続けます。
+- Projectのmanifest・生成設定の未保存状態は、計算定義の未保存と同じ項目として扱います。
+- 計算パネルの適用していない入力中の式は、選択cellを移すと読み直す一時的な入力として扱い、確認の対象にしません。
 
 ## path safety
 

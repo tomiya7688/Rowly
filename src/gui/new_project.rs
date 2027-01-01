@@ -9,7 +9,8 @@ use crate::process::new_project::{NewProjectOutcome, NewProjectRequest, create_p
 use crate::process::transition_guard::TransitionDecision;
 use crate::project_session::ProjectBackingKind;
 
-use super::file_actions::{DiscardNext, FileDialog, block_key};
+use super::discard_flow::DiscardNext;
+use super::file_actions::{FileDialog, block_key};
 use super::{CsvDocument, RowlyApp};
 
 impl RowlyApp {

@@ -10,22 +10,10 @@ use crate::gui_commands::{
     core_command_definitions,
 };
 use crate::process::calculation::CalculationEngine;
-use crate::process::transition_guard::{
-    self, BlockReason, PendingItem, SessionFlags, TransitionDecision, TransitionRequest,
-};
+use crate::process::transition_guard::{self, BlockReason, PendingItem, TransitionDecision};
 
+use super::discard_flow::DiscardNext;
 use super::{CellRef, CsvDocument, CsvFileWatcher, RowlyApp, WorkspaceMode};
-
-// {
-//   "責務": { "DiscardNext": "破棄の確認後に続ける操作を表す" },
-//   "フィールド": { "NewCsv": "新規作成画面を開く", "NewProject": "新規Project画面を開く", "Open": "path欄のfileを開く" }
-// }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum DiscardNext {
-    NewCsv,
-    NewProject,
-    Open,
-}
 
 // {
 //   "責務": { "FileDialog": "file系の確認・入力画面の状態を保持する" },
@@ -73,33 +61,6 @@ pub(super) fn block_key(reason: BlockReason) -> &'static str {
 }
 
 impl RowlyApp {
-    // {
-    //   "責務": { "session_flags": "Guardへ渡す作業状態を画面状態から集める" },
-    //   "処理": ["未適用text・未保存の計算定義の有無を写す"],
-    //   "引数": { "self": "画面状態" },
-    //   "戻り値": { "flags": "作業状態" }
-    // }
-    pub(super) fn session_flags(&self) -> SessionFlags {
-        SessionFlags {
-            unapplied_code: self.code_buffer_dirty || self.editing,
-            unsaved_calculations: self.calculation_bindings_dirty,
-        }
-    }
-
-    // {
-    //   "責務": { "discard_decision": "現在のsessionを捨ててよいかGuardへ問い合わせる" },
-    //   "処理": ["Discard要求でtransition_guardを呼ぶ"],
-    //   "引数": { "self": "画面状態" },
-    //   "戻り値": { "decision": "判定結果" }
-    // }
-    pub(super) fn discard_decision(&self) -> TransitionDecision {
-        transition_guard::transition_guard(
-            self.document.as_ref(),
-            self.session_flags(),
-            TransitionRequest::Discard,
-        )
-    }
-
     // {
     //   "責務": { "command_context": "file系commandの実行直前の状態を作る" },
     //   "処理": ["画面modeとfocusと未適用textの状態を写す"],
@@ -207,42 +168,6 @@ impl RowlyApp {
             {
                 self.run_file_command(ctx, command);
             }
-        }
-    }
-
-    // {
-    //   "責務": { "request_discard": "sessionを捨てる操作の入口でGuardを1回だけ呼ぶ" },
-    //   "処理": ["Cleanなら続け、確認が必要なら確認画面を開き、拒否なら理由を表示する"],
-    //   "引数": { "self": "画面状態", "ctx": "egui context", "next": "続ける操作" },
-    //   "戻り値": []
-    // }
-    fn request_discard(&mut self, ctx: &egui::Context, next: DiscardNext) {
-        match self.discard_decision() {
-            TransitionDecision::Clean => self.continue_after_discard(ctx, next, false),
-            TransitionDecision::NeedsConfirmation(items) => {
-                self.file_dialog = Some(FileDialog::Discard { items, next });
-            }
-            TransitionDecision::Blocked(reason) => self.set_status(block_key(reason), &[]),
-        }
-    }
-
-    // {
-    //   "責務": { "continue_after_discard": "破棄してよいと決まった後の操作を実行する" },
-    //   "処理": ["新規作成画面か新規Project画面を開くか、path欄のfileを開く"],
-    //   "引数": { "self": "画面状態", "ctx": "egui context", "next": "続ける操作", "confirmed": "破棄を利用者が確認したか" },
-    //   "戻り値": []
-    // }
-    fn continue_after_discard(&mut self, ctx: &egui::Context, next: DiscardNext, confirmed: bool) {
-        match next {
-            DiscardNext::NewCsv => {
-                self.file_dialog = Some(FileDialog::NewCsv {
-                    rows: 10,
-                    columns: 5,
-                    header: false,
-                });
-            }
-            DiscardNext::NewProject => self.open_new_project_dialog(confirmed),
-            DiscardNext::Open => self.open_csv(ctx),
         }
     }
 
@@ -388,7 +313,7 @@ impl RowlyApp {
 
     // {
     //   "責務": { "show_file_dialog": "新規作成・新規Project・保存先入力・破棄確認の画面を描画する" },
-    //   "処理": ["modalを描画し、確定なら対応する操作を実行する", "Escと取消では何も変えずに閉じる"],
+    //   "処理": ["modalを描画し、確定なら対応する操作を実行する", "破棄確認では可能な場合に保存して続ける選択肢も出す", "Escと取消では何も変えずに閉じる"],
     //   "引数": { "self": "画面状態", "ctx": "描画先" },
     //   "戻り値": []
     // }
@@ -397,6 +322,11 @@ impl RowlyApp {
             return;
         };
         let mut accept = false;
+        let mut save_first = false;
+        let can_save = matches!(
+            &dialog,
+            FileDialog::Discard { items, .. } if self.can_save_before_discard(items)
+        );
         let response = egui::Modal::new(egui::Id::new("file_dialog")).show(ctx, |ui| {
             match &mut dialog {
                 FileDialog::NewCsv {
@@ -472,12 +402,21 @@ impl RowlyApp {
             };
             let mut cancel = false;
             ui.horizontal(|ui| {
+                if can_save {
+                    save_first = ui.button(self.t("file_dialog.save")).clicked();
+                }
                 accept |= ui.button(self.t(accept_key)).clicked();
                 cancel = ui.button(self.t("file_dialog.cancel")).clicked();
             });
             cancel
         });
         if response.inner || response.should_close() {
+            return;
+        }
+        if save_first {
+            if let FileDialog::Discard { next, .. } = dialog {
+                self.save_and_continue(ctx, next);
+            }
             return;
         }
         if !accept {

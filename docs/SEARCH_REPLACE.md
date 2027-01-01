@@ -3,7 +3,7 @@
 ## 要約
 
 - 目的: 正本CSVを安全に探し、置換対象を確定してから1つの編集操作として適用します。
-- 状態: core は単一sourceの置換だけ実装済みです。GUI(#259)は設計のみで、未実装です。
+- 状態: 単一sourceの検索・置換のcoreと、GUI(#259)のRaw値の検索・置換が実装済みです。
 - 最終確認日: 2027-01-01
 - 関連: #256〜#259、[Command Registry](COMMAND_REGISTRY.md)、[GUIの土台](GUI_FOUNDATIONS.md)、[GUIの使いやすさ](GUI_UX_DESIGN.md)、[Codeモード編集器](CODE_EDITOR.md)
 
@@ -290,6 +290,8 @@ Replace Allはscope全体で1操作です。
 - 一致は完全・部分・前方・後方と大文字小文字の区別です。Replace Oneは指定cell内の一致を置き換えます。
 - header変更の有無は `ReplacePlan::changes_header` で返します。通知の接続は未実装です。
 - 未実装: logical table全体（複数source。#243 待ち）、正規表現、Viewの変更検知。
+
+GUI（#259）は `src/gui/search_panel.rs` にあります。「見出し行も置換」がオフの間は、検索も見出し行を対象にしません。macOSの置換ショートカットは未決定のため、割り当てていません。
 
 検索core（#257）は `src/process/search.rs` にあります。照合は置換と同じ関数を使います。
 

@@ -18,6 +18,20 @@ const COMPACT_SPACINGS: [(f32, f32); 3] = [(6.0, 6.0), (5.0, 5.0), (3.0, 4.0)];
 /// ボタンの文字の左右の余白の合計（自動幅合わせで足す）
 const CELL_TEXT_PADDING: f32 = 16.0;
 
+// {
+//   責務: [scroll_to_row: 指定した行が見えるように、内側の縦scroll areaへscrollを要求する。]
+//   処理: [行の上端と高さから矩形を作り、scroll_to_rectへ渡す。]
+//   引数: [ui: 縦scroll areaの内容領域。 top: 行の上端。 height: 行の高さ。]
+//   戻り値: [(): 無し。]
+// }
+fn scroll_to_row(ui: &egui::Ui, top: f32, height: f32) {
+    let rect = egui::Rect::from_min_size(
+        egui::pos2(ui.clip_rect().left(), top),
+        egui::vec2(0.0, height),
+    );
+    ui.scroll_to_rect(rect, None);
+}
+
 impl RowlyApp {
     /// ```text
     /// 責務: [
@@ -271,7 +285,7 @@ impl RowlyApp {
 
     // {
     //   責務: [show_editor_grid: CSVのrow・column・cellをvirtualized table gridとして描画し編集操作を処理する。]
-    //   処理: [visible row/columnを描画し、selection・inline edit・allowed value候補・cell commitを更新する。]
+    //   処理: [visible row/columnを描画し、検索結果へ移動した直後は選択cellまでscrollし、selection・inline edit・allowed value候補・cell commitを更新する。]
     //   引数: [self: document・selection・editing state。 ui: gridを描画する領域。]
     //   戻り値: [(): table表示と入力操作を反映する。]
     //   副作用: [確定操作時にprocess経由でcellを変更する。]
@@ -290,6 +304,12 @@ impl RowlyApp {
         let total_width = GUTTER_WIDTH + layout.total(column_count);
         // 列幅の上限は画面の幅
         let max_column_width = ui.available_width();
+        // 検索結果へ移動した直後は、選択cellが見える位置までscrollする
+        let scroll_target = std::mem::take(&mut self.search.scroll_pending).then(|| {
+            let display_row = self.view.display_position(self.selection.row());
+            let column = self.selection.column().min(column_count.saturating_sub(1));
+            (display_row, column)
+        });
         // 折り返しボタンの説明文（翻訳済み）
         let wrap_column_tip = super::tr(self.language, "table.wrap.column");
         let sort_text = super::tr(self.language, "table.sort");
@@ -704,6 +724,11 @@ impl RowlyApp {
                                 viewport.min.y,
                                 viewport.max.y,
                             );
+                            if let Some((row, _)) = scroll_target {
+                                let y = heights.iter().take(row).sum::<f32>();
+                                let height = heights.get(row).copied().unwrap_or(ROW_HEIGHT);
+                                scroll_to_row(ui, ui.max_rect().top() + y, height);
+                            }
                             ui.add_space(top);
                             for (display_row, height) in
                                 heights.iter().enumerate().take(last).skip(first)
@@ -717,10 +742,30 @@ impl RowlyApp {
                         .id_salt("table_grid_vertical")
                         .auto_shrink([false, false])
                         .show_rows(ui, ROW_HEIGHT, display_rows, |ui, visible_rows| {
+                            if let Some((row, _)) = scroll_target {
+                                // 描画していない行の位置は、先頭の可視行からの差で求める
+                                let delta = row as f32 - visible_rows.start as f32;
+                                scroll_to_row(
+                                    ui,
+                                    ui.max_rect().top() + delta * ROW_HEIGHT,
+                                    ROW_HEIGHT,
+                                );
+                            }
                             for display_row in visible_rows {
                                 render_row(ui, display_row, ROW_HEIGHT);
                             }
                         });
+                }
+                // 内側の縦scroll areaは横の要求も消費するため、横は縦の描画後に要求する
+                if let Some((_, column)) = scroll_target {
+                    let rect = egui::Rect::from_min_size(
+                        egui::pos2(
+                            ui.max_rect().left() + GUTTER_WIDTH + layout.offset(column),
+                            ui.clip_rect().center().y,
+                        ),
+                        egui::vec2(layout.width(column), 0.0),
+                    );
+                    ui.scroll_to_rect(rect, None);
                 }
             });
 

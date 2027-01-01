@@ -7,6 +7,7 @@ use crate::gui_commands::{
 };
 
 use super::RowlyApp;
+use super::search_panel::is_search_command;
 
 // {
 //   "責務": { "KeyTips": "Alt KeyTipsの入力途中の状態を保持する" },
@@ -214,7 +215,8 @@ impl RowlyApp {
                 | CoreCommand::History
                 | CoreCommand::PasteFormat
                 | CoreCommand::WrapAll
-        ) {
+        ) && !is_search_command(command)
+        {
             return self.run_file_command(ctx, command);
         }
         let registry = match CommandRegistry::new(core_command_definitions()) {
@@ -227,6 +229,7 @@ impl RowlyApp {
             Ok(CoreCommand::History) => self.history_panel_open = !self.history_panel_open,
             Ok(CoreCommand::PasteFormat) => self.request_paste_format(ctx),
             Ok(CoreCommand::WrapAll) => self.view.layout_mut().toggle_all(),
+            Ok(command) if is_search_command(command) => self.run_search_command(ctx, command),
             Ok(_) => {}
             Err(error) => self.set_status_raw(error.to_string()),
         }

@@ -6,7 +6,7 @@ use super::{CommandDefinition, CommandFocus, CommandMode, CommandScope};
 
 // {
 //   責務: [CoreCommand: Registryの最初のadapter接続対象となる既存GUI操作を識別する。],
-//   フィールド: [NewCsv: 保存先未割当のCSVを作る, Open: path欄のCSVを開く, Save: CSVを保存, SaveAs: 保存先を付け替えて保存, SaveCopy: コピーだけを保存, Undo/Redo: CSV編集履歴の移動, History: 操作履歴パネルの開閉, PasteFormat: 形式を選んで貼り付ける, WrapAll: 全列の折り返し表示を切り替える, NewProject: 新しいProjectを作る。]
+//   フィールド: [NewCsv: 保存先未割当のCSVを作る, Open: path欄のCSVを開く, Save: CSVを保存, SaveAs: 保存先を付け替えて保存, SaveCopy: コピーだけを保存, Undo/Redo: CSV編集履歴の移動, History: 操作履歴パネルの開閉, PasteFormat: 形式を選んで貼り付ける, WrapAll: 全列の折り返し表示を切り替える, NewProject: 新しいProjectを作る, SearchOpen/SearchNext/SearchPrevious: 検索パネルと結果の移動, ReplaceOpen/ReplaceOne/ReplaceAll: 置換行・1件置換・一括置換のpreview。]
 // }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CoreCommand {
@@ -21,6 +21,12 @@ pub enum CoreCommand {
     PasteFormat,
     WrapAll,
     NewProject,
+    SearchOpen,
+    SearchNext,
+    SearchPrevious,
+    ReplaceOpen,
+    ReplaceOne,
+    ReplaceAll,
 }
 
 impl CoreCommand {
@@ -43,15 +49,21 @@ impl CoreCommand {
             Self::PasteFormat => "edit.paste_format",
             Self::WrapAll => "view.wrap_all",
             Self::NewProject => "project.new",
+            Self::SearchOpen => "search.open",
+            Self::SearchNext => "search.next",
+            Self::SearchPrevious => "search.previous",
+            Self::ReplaceOpen => "replace.open",
+            Self::ReplaceOne => "replace.one",
+            Self::ReplaceAll => "replace.all",
         }
     }
 }
 
 // {
-//   責務: [core_command_definitions: NewCsv/Open/Save/SaveAs/SaveCopy/Undo/Redo/History/PasteFormat/WrapAll/NewProjectの共通metadataを作る。],
+//   責務: [core_command_definitions: NewCsv/Open/Save/SaveAs/SaveCopy/Undo/Redo/History/PasteFormat/WrapAll/NewProjectと検索・置換の共通metadataを作る。],
 //   処理: [scope・動的enabled条件・shortcut・Alt階層を各操作へ設定する。],
 //   引数: [],
-//   戻り値: [Vec<CommandDefinition<CoreCommand>>: Registryへ登録する11定義。],
+//   戻り値: [Vec<CommandDefinition<CoreCommand>>: Registryへ登録する17定義。],
 //   補足: [実GUIへ接続する前の契約。text widgetのUndo/RedoはCSV履歴へ渡さない。]
 // }
 pub fn core_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
@@ -213,6 +225,98 @@ pub fn core_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
             action: CoreCommand::NewProject,
         },
     ]
+    .into_iter()
+    .chain(search_command_definitions())
+    .collect()
+}
+
+// {
+//   責務: [search_command_definitions: 検索・置換の6操作の共通metadataを作る。],
+//   処理: [検索はTable EditorとViewer、置換はTable Editorだけに限り、shortcutとAlt経路を設定する。],
+//   引数: [],
+//   戻り値: [Vec<CommandDefinition<CoreCommand>>: 6定義。],
+//   補足: [macOSの置換shortcutはCmd+HがOSの予約keyのため未決定で、割り当てない。]
+// }
+fn search_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
+    let focuses: &[CommandFocus] = &[CommandFocus::Workspace, CommandFocus::TextInput];
+    let search_scope = CommandScope {
+        modes: &[CommandMode::TableEditor, CommandMode::Viewer],
+        focuses,
+    };
+    let replace_scope = CommandScope {
+        modes: &[CommandMode::TableEditor],
+        focuses,
+    };
+    let definition = |command: CoreCommand, name, description, shortcuts, keytips_path| {
+        let replace = matches!(
+            command,
+            CoreCommand::ReplaceOpen | CoreCommand::ReplaceOne | CoreCommand::ReplaceAll
+        );
+        CommandDefinition {
+            id: command.id(),
+            name,
+            description,
+            category: "編集",
+            scope: if replace { replace_scope } else { search_scope },
+            enabled: if replace {
+                |context| context.has_document && !context.has_unapplied_csv_text
+            } else {
+                |context| context.has_document
+            },
+            shortcuts,
+            keytips_path,
+            action: command,
+        }
+    };
+    let replace_shortcuts = if cfg!(target_os = "macos") {
+        vec![]
+    } else {
+        vec![KeyboardShortcut::new(Modifiers::COMMAND, Key::H)]
+    };
+    vec![
+        definition(
+            CoreCommand::SearchOpen,
+            "検索",
+            "表の直上に検索パネルを開きます。",
+            vec![KeyboardShortcut::new(Modifiers::COMMAND, Key::F)],
+            &["E", "F"],
+        ),
+        definition(
+            CoreCommand::SearchNext,
+            "次を検索",
+            "次の検索結果へ移動します。",
+            vec![KeyboardShortcut::new(Modifiers::NONE, Key::F3)],
+            &["E", "N"],
+        ),
+        definition(
+            CoreCommand::SearchPrevious,
+            "前を検索",
+            "前の検索結果へ移動します。",
+            vec![KeyboardShortcut::new(Modifiers::SHIFT, Key::F3)],
+            &["E", "B"],
+        ),
+        definition(
+            CoreCommand::ReplaceOpen,
+            "置換",
+            "表の直上に検索と置換のパネルを開きます。",
+            replace_shortcuts,
+            &["E", "C"],
+        ),
+        definition(
+            CoreCommand::ReplaceOne,
+            "1件を置換",
+            "現在の検索結果のcellを置換して次へ進みます。",
+            vec![],
+            &["E", "O"],
+        ),
+        definition(
+            CoreCommand::ReplaceAll,
+            "すべて置換",
+            "件数と差分を確認してから、まとめて置換します。",
+            vec![],
+            &["E", "A"],
+        ),
+    ]
 }
 
 // {
@@ -290,6 +394,36 @@ pub fn core_command_text(language: Language, command: CoreCommand) -> CoreComman
             "command.new_project.name",
             "command.new_project.description",
             "command.category.file",
+        ),
+        CoreCommand::SearchOpen => (
+            "command.search_open.name",
+            "command.search_open.description",
+            "command.category.edit",
+        ),
+        CoreCommand::SearchNext => (
+            "command.search_next.name",
+            "command.search_next.description",
+            "command.category.edit",
+        ),
+        CoreCommand::SearchPrevious => (
+            "command.search_previous.name",
+            "command.search_previous.description",
+            "command.category.edit",
+        ),
+        CoreCommand::ReplaceOpen => (
+            "command.replace_open.name",
+            "command.replace_open.description",
+            "command.category.edit",
+        ),
+        CoreCommand::ReplaceOne => (
+            "command.replace_one.name",
+            "command.replace_one.description",
+            "command.category.edit",
+        ),
+        CoreCommand::ReplaceAll => (
+            "command.replace_all.name",
+            "command.replace_all.description",
+            "command.category.edit",
         ),
     };
     CoreCommandText {

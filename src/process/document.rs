@@ -11,6 +11,7 @@ use crate::data::{
     write_csv_utf8_if_unchanged,
 };
 
+use super::calculation::{CalculationEngine, StructureEdit, StructureEditReport};
 use super::{
     CellRange, CellRef, ColumnError, ColumnType, ReferenceError, ValidationReport, ValidationRule,
     ValidationTarget, ValidationViolation,
@@ -1585,19 +1586,7 @@ impl CsvDocument {
     /// ]
     /// ```
     pub fn undo(&mut self) -> Result<bool, DocumentError> {
-        self.ensure_no_transaction("undo")?;
-        let Some(command) = self.history.take_undo() else {
-            return Ok(false);
-        };
-
-        if let Err(error) = self.apply_command(&command, CommandDirection::Undo) {
-            self.history.restore_undo(command);
-            return Err(error);
-        }
-
-        self.history.commit_undo(command);
-        self.history.advance_revision();
-        Ok(true)
+        self.step_history(CommandDirection::Undo, None)
     }
 
     /// ```text
@@ -1614,18 +1603,121 @@ impl CsvDocument {
     /// ]
     /// ```
     pub fn redo(&mut self) -> Result<bool, DocumentError> {
-        self.ensure_no_transaction("redo")?;
-        let Some(command) = self.history.take_redo() else {
+        self.step_history(CommandDirection::Redo, None)
+    }
+
+    /*
+    {
+      "責務": { "edit_structure": "行・列の挿入削除を行い、Calculation Bindingを追従させる" },
+      "処理": ["documentを編集する", "同じ構造編集をengineへ適用する", "追従の記録を直近の履歴へ結び付ける"],
+      "引数": { "edit": "行・列の構造編集", "engine": "このdocumentのcalculation engine" },
+      "戻り値": { "report": "付け替え・削除したBinding ID" },
+      "副作用": { "document": "表と履歴を変更する", "engine": "規則を付け替える。再計算は呼び出し側が行う" },
+      "エラー": { "DocumentError": "transaction中、範囲外の編集、engineのrevision overflow" }
+    }
+    */
+    pub fn edit_structure(
+        &mut self,
+        edit: StructureEdit,
+        engine: &mut CalculationEngine,
+    ) -> Result<StructureEditReport, DocumentError> {
+        self.ensure_no_transaction("edit_structure")?;
+        let previous = self.history.top_state_id();
+        match edit {
+            StructureEdit::InsertRows { index, count } => self.insert_rows(index, count)?,
+            StructureEdit::DeleteRows { index, count } => self.delete_rows(index, count)?,
+            StructureEdit::InsertColumns { index, count } => self.insert_columns(index, count)?,
+            StructureEdit::DeleteColumns { index, count } => self.delete_columns(index, count)?,
+        }
+        // 表が変わらず履歴に載らない編集では、engineも変更しない。
+        if self.history.top_state_id() == previous {
+            return Ok(StructureEditReport::default());
+        }
+        let (report, follow) = engine
+            .follow_new_edit(edit)
+            .map_err(|error| DocumentError::Edit(error.to_string()))?;
+        self.history.attach_calculation(follow);
+        Ok(report)
+    }
+
+    /*
+    {
+      "責務": { "undo_with_calculation": "直前の編集を取り消し、構造編集ならBindingも戻す" },
+      "処理": ["step_historyをUndo方向で実行する"],
+      "引数": { "engine": "このdocumentのcalculation engine" },
+      "戻り値": { "changed": "取り消した場合true" },
+      "エラー": { "DocumentError": "transaction中、または履歴が現在の状態と一致しない場合" }
+    }
+    */
+    pub fn undo_with_calculation(
+        &mut self,
+        engine: &mut CalculationEngine,
+    ) -> Result<bool, DocumentError> {
+        self.step_history(CommandDirection::Undo, Some(engine))
+    }
+
+    /*
+    {
+      "責務": { "redo_with_calculation": "取り消した編集を再適用し、構造編集ならBindingも追従させる" },
+      "処理": ["step_historyをRedo方向で実行する"],
+      "引数": { "engine": "このdocumentのcalculation engine" },
+      "戻り値": { "changed": "再適用した場合true" },
+      "エラー": { "DocumentError": "transaction中、または履歴が現在の状態と一致しない場合" }
+    }
+    */
+    pub fn redo_with_calculation(
+        &mut self,
+        engine: &mut CalculationEngine,
+    ) -> Result<bool, DocumentError> {
+        self.step_history(CommandDirection::Redo, Some(engine))
+    }
+
+    /*
+    {
+      "責務": { "step_history": "履歴を1段戻すか進め、必要ならBindingを追従させる" },
+      "処理": ["commandを取り出して表へ適用する", "追従の記録があればengineへ反映する", "履歴を確定する"],
+      "引数": { "direction": "適用方向", "engine": "追従させるengine。Noneなら表だけを変える" },
+      "戻り値": { "changed": "適用した場合true" },
+      "エラー": { "DocumentError": "transaction中、表との不一致、engineのrevision overflow" }
+    }
+    */
+    fn step_history(
+        &mut self,
+        direction: CommandDirection,
+        engine: Option<&mut CalculationEngine>,
+    ) -> Result<bool, DocumentError> {
+        let undo = matches!(direction, CommandDirection::Undo);
+        self.ensure_no_transaction(if undo { "undo" } else { "redo" })?;
+        let command = if undo {
+            self.history.take_undo()
+        } else {
+            self.history.take_redo()
+        };
+        let Some(mut command) = command else {
             return Ok(false);
         };
 
-        if let Err(error) = self.apply_command(&command, CommandDirection::Redo) {
-            self.history.restore_redo(command);
+        if let Err(error) = self.apply_command(&command, direction) {
+            if undo {
+                self.history.restore_undo(command);
+            } else {
+                self.history.restore_redo(command);
+            }
             return Err(error);
         }
 
-        self.history.commit_redo(command);
+        // 表の適用後にengineが失敗しても、履歴は表と一致するように確定する。
+        let followed = match (engine, command.calculation.as_mut()) {
+            (Some(engine), Some(follow)) => engine.replay_follow(follow, undo),
+            _ => Ok(()),
+        };
+        if undo {
+            self.history.commit_undo(command);
+        } else {
+            self.history.commit_redo(command);
+        }
         self.history.advance_revision();
+        followed.map_err(|error| DocumentError::Edit(error.to_string()))?;
         Ok(true)
     }
 
@@ -1692,6 +1784,28 @@ impl CsvDocument {
         Ok(steps)
     }
 
+    /*
+    {
+      "責務": { "advance_history_position_with_calculation": "Bindingを追従させながらRedoを繰り返す" },
+      "処理": ["redo_with_calculationをposition回、または適用できなくなるまで繰り返す"],
+      "引数": { "position": "Redo回数", "engine": "このdocumentのcalculation engine" },
+      "戻り値": { "steps": "実際に適用した回数" },
+      "エラー": { "DocumentError": "transaction中、または履歴の適用に失敗した場合。行った分は残る" }
+    }
+    */
+    pub fn advance_history_position_with_calculation(
+        &mut self,
+        position: usize,
+        engine: &mut CalculationEngine,
+    ) -> Result<usize, DocumentError> {
+        self.ensure_no_transaction("advance_history_position")?;
+        let mut steps = 0;
+        while steps < position && self.redo_with_calculation(engine)? {
+            steps += 1;
+        }
+        Ok(steps)
+    }
+
     /// ```text
     /// 責務: [
     /// restore_history_position: 既存のundoを繰り返して履歴の時点へ戻す
@@ -1720,6 +1834,28 @@ impl CsvDocument {
             if !self.undo()? {
                 break;
             }
+            steps += 1;
+        }
+        Ok(steps)
+    }
+
+    /*
+    {
+      "責務": { "restore_history_position_with_calculation": "Bindingを追従させながらUndoを繰り返す" },
+      "処理": ["undo_with_calculationをposition回、または適用できなくなるまで繰り返す"],
+      "引数": { "position": "Undo回数", "engine": "このdocumentのcalculation engine" },
+      "戻り値": { "steps": "実際に適用した回数" },
+      "エラー": { "DocumentError": "transaction中、または履歴の適用に失敗した場合。行った分は残る" }
+    }
+    */
+    pub fn restore_history_position_with_calculation(
+        &mut self,
+        position: usize,
+        engine: &mut CalculationEngine,
+    ) -> Result<usize, DocumentError> {
+        self.ensure_no_transaction("restore_history_position")?;
+        let mut steps = 0;
+        while steps < position && self.undo_with_calculation(engine)? {
             steps += 1;
         }
         Ok(steps)

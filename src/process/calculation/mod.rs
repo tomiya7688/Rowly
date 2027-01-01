@@ -5,6 +5,7 @@
 //! ```
 mod engine;
 mod expression;
+mod follow;
 mod graph;
 mod indexes;
 mod materialize;
@@ -14,6 +15,7 @@ mod types;
 
 pub use engine::CalculationEngine;
 pub use expression::aggregate_texts;
+pub(in crate::process) use follow::CalculationFollow;
 pub use materialize::{CalculationMaterialization, CalculationMaterializationError};
 pub use structure::{StructureEdit, StructureEditReport};
 pub use types::{
@@ -25,6 +27,8 @@ pub use types::{
     comparison_symbol,
 };
 
+#[cfg(test)]
+mod tests_follow;
 #[cfg(test)]
 mod tests_materialize;
 

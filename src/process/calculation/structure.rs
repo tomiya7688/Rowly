@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 
 use super::CalculationEngine;
 use super::types::{
-    CalculationBindingId, CalculationError, CalculationResult, CalculationStatus, CalculationTarget,
+    CalculationBinding, CalculationBindingId, CalculationError, CalculationResult,
+    CalculationStatus, CalculationTarget,
 };
 use crate::process::CellRef;
 
@@ -73,6 +74,56 @@ impl StructureEdit {
 }
 
 impl StructureEdit {
+    // {
+    //   "責務": { "inverse": "この構造編集を打ち消す構造編集を返す" },
+    //   "処理": ["挿入と削除を入れ替え、位置と件数は保つ"],
+    //   "引数": { "self": "元の構造編集" },
+    //   "戻り値": { "edit": "逆向きの構造編集" }
+    // }
+    pub(super) fn inverse(self) -> Self {
+        match self {
+            Self::InsertRows { index, count } => Self::DeleteRows { index, count },
+            Self::DeleteRows { index, count } => Self::InsertRows { index, count },
+            Self::InsertColumns { index, count } => Self::DeleteColumns { index, count },
+            Self::DeleteColumns { index, count } => Self::InsertColumns { index, count },
+        }
+    }
+
+    // {
+    //   "責務": { "map_binding": "1件のBindingを編集後の位置へ写す" },
+    //   "処理": ["targetを写し、dsl:<target>形式のIDを追従させる", "式の参照とdependencyを写す"],
+    //   "引数": { "binding": "編集前のBinding" },
+    //   "戻り値": { "binding": "編集後のBinding。targetが削除されたらNone。revisionは変えない" },
+    //   "エラー": { "CalculationError": "新しいIDを作れない場合" }
+    // }
+    pub(super) fn map_binding(
+        self,
+        binding: &CalculationBinding,
+    ) -> Result<Option<CalculationBinding>, CalculationError> {
+        let mut mapped = binding.clone();
+        // engineはset_bindingで単一cell targetだけを受け付けるため、Range・ColumnRelativeは登録されない。
+        // 将来それらを許可する場合は、ここでtargetの写像を定義してから通す。
+        match mapped.target {
+            CalculationTarget::Cell(target) => {
+                let Some(new_target) = self.map_cell(target) else {
+                    return Ok(None);
+                };
+                // DSL宣言とGUIは`dsl:<target>`をIDとして導出するため、IDもtargetへ追従させる。
+                // cell写像は単射なので、付け替え後のIDどうしは衝突しない。
+                if mapped.id.as_str() == format!("dsl:{target}") {
+                    mapped.id = CalculationBindingId::new(format!("dsl:{new_target}"))?;
+                }
+                mapped.target = CalculationTarget::Cell(new_target);
+            }
+            CalculationTarget::Range(_) | CalculationTarget::ColumnRelative { .. } => {}
+        }
+        let map = |cell: CellRef| self.map_cell(cell);
+        let map_range = |start: CellRef, end: CellRef| self.map_range(start, end);
+        mapped.expression = mapped.expression.remap_cell_references(&map, &map_range);
+        mapped.dependencies = mapped.expression.dependencies();
+        Ok(Some(mapped))
+    }
+
     /// {
     ///   責務: [map_range: 編集前のrange端点を編集後の端点へ写す]
     ///   処理: [挿入はrange内なら拡張、削除は残るcellだけへ縮小し、全cellが削除されたrangeはNone]
@@ -217,38 +268,20 @@ impl CalculationEngine {
             .derived_revision
             .checked_add(1)
             .ok_or(CalculationError::RevisionOverflow)?;
-        let map = |cell: CellRef| edit.map_cell(cell);
-        let map_range = |start: CellRef, end: CellRef| edit.map_range(start, end);
-
         let mut report = StructureEditReport::default();
         let mut bindings = BTreeMap::new();
         let mut old_results = std::mem::take(&mut self.results);
         let mut results = BTreeMap::new();
-        for (id, mut binding) in std::mem::take(&mut self.bindings) {
-            let mut new_id = id.clone();
-            // engineはset_bindingで単一cell targetだけを受け付けるため、Range・ColumnRelativeは登録されない。
-            // 将来それらを許可する場合は、ここでtargetの写像を定義してから通す。
-            match binding.target {
-                CalculationTarget::Cell(target) => {
-                    let Some(new_target) = edit.map_cell(target) else {
-                        report.removed.push(id.clone());
-                        continue;
-                    };
-                    // DSL宣言とGUIは`dsl:<target>`をIDとして導出するため、IDもtargetへ追従させる。
-                    // cell写像は単射なので、付け替え後のIDどうしは衝突しない。
-                    if id.as_str() == format!("dsl:{target}") {
-                        new_id = CalculationBindingId::new(format!("dsl:{new_target}"))?;
-                    }
-                    binding.target = CalculationTarget::Cell(new_target);
-                }
-                CalculationTarget::Range(_) | CalculationTarget::ColumnRelative { .. } => {}
-            }
-            binding.expression = binding.expression.remap_cell_references(&map, &map_range);
-            binding.dependencies = binding.expression.dependencies();
+        for (id, binding) in std::mem::take(&mut self.bindings) {
+            let Some(binding) = edit.map_binding(&binding)? else {
+                report.removed.push(id);
+                continue;
+            };
+            let new_id = binding.id.clone();
+            let mut binding = binding;
             binding.revision = binding_revision;
             if new_id != id {
                 report.renamed.push((id.clone(), new_id.clone()));
-                binding.id = new_id.clone();
             }
             if let Some(result) = old_results.remove(&id) {
                 results.insert(new_id.clone(), result);
@@ -272,7 +305,7 @@ impl CalculationEngine {
     //   責務: [rebuild_indexes: bindingsからtargetとreverse dependencyのindexを作り直す]
     //   戻り値: [(): indexを更新する]
     // }
-    fn rebuild_indexes(&mut self) {
+    pub(super) fn rebuild_indexes(&mut self) {
         self.target_bindings.clear();
         self.dependents_by_cell.clear();
         for binding in self.bindings.values() {

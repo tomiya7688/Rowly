@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use super::calculation::CalculationFollow;
 use super::{CellRef, ValidationRule, ValidationTarget};
 
 const MAX_UNDO_COMMANDS: usize = 256;
@@ -226,10 +227,12 @@ impl EditOperation {
 // operation: 適用・取消する編集内容
 // before_state_id / after_state_id: 全編集状態の識別子
 // before_csv_state_id / after_csv_state_id: CSV内容状態の識別子
+// calculation: 構造編集に追従したCalculation Bindingの記録。追従していない操作はNone
 // ]
 // ```
 pub(super) struct EditCommand {
     pub(super) operation: EditOperation,
+    pub(super) calculation: Option<CalculationFollow>,
     before_state_id: u64,
     after_state_id: u64,
     before_csv_state_id: u64,
@@ -494,6 +497,7 @@ impl EditHistory {
         self.next_state_id = self.next_state_id.saturating_add(1);
         let command = EditCommand {
             operation,
+            calculation: None,
             before_state_id: self.current_state_id,
             after_state_id: self.next_state_id,
             before_csv_state_id,
@@ -506,6 +510,28 @@ impl EditHistory {
             self.undo.drain(0..excess);
         }
         self.redo.clear();
+    }
+
+    // {
+    //   "責務": { "top_state_id": "直近の取消可能commandの状態IDを返す" },
+    //   "処理": ["undo stack末尾の変更後状態IDを読む"],
+    //   "引数": { "self": "履歴状態" },
+    //   "戻り値": { "state_id": "状態ID。commandがなければNone" }
+    // }
+    pub(super) fn top_state_id(&self) -> Option<u64> {
+        self.undo.last().map(|command| command.after_state_id)
+    }
+
+    // {
+    //   "責務": { "attach_calculation": "直近commandへBinding追従の記録を結び付ける" },
+    //   "処理": ["undo stack末尾のcommandへ記録を保存する"],
+    //   "引数": { "follow": "追従の記録" },
+    //   "戻り値": []
+    // }
+    pub(super) fn attach_calculation(&mut self, follow: CalculationFollow) {
+        if let Some(command) = self.undo.last_mut() {
+            command.calculation = Some(follow);
+        }
     }
 
     // ```text

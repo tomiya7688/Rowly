@@ -373,6 +373,8 @@ Pack前にどのstateをpackageへ含めるかを明示し、staged/in-memory st
 
 ProjectSessionのpackage Saveは別途、managed workspaceをfinal archiveへcommitする正式なSave operationとして扱います。
 
+Packの出力先は拡張子 `.rowlyx` に限ります。directory sourceの走査で集めたfileを含め、収録対象fileと同一の出力先は、一時archiveを作る前に拒否し、対象pathをエラーに示します。directory source内に残る以前のarchiveも収録対象なので、同じ出力先への再packは拒否します。
+
 ## クラッシュ復旧との境界
 
 この契約はdiskへcommitした成果物の安全性を扱います。

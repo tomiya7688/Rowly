@@ -5,8 +5,8 @@
 - 対象は、正本CSVを変えるデータ変換です。View順の反映、Trim、大文字小文字変換、Split Column、Combine Columns、Remove Duplicates、Filter結果の削除を含みます。親Issueは #311 です。
 - View操作（Sort・Filter・表示書式）は非破壊です。正本を変えるのは、利用者が明示したデータ変換Commandだけです。
 - 採用案は、操作別のplannerを残し、その上に共通の変更計画（`TransformPlan`）を置く案です。StateStamp確認・preview・validation・構造変更通知・1 Undoのcommitを一箇所にまとめます（[共通契約](#変更計画の共通契約311で採用)）。
-- 操作別の実装契約は、Trim/Case（#313）、Remove Duplicates（#315）、Split/Combine（#314）、View Sort（#312）の各節にあります。GUI接続は #316 の範囲です。
-- 状態: 1.0の方針として確定。最終確認日: 2026-12-25。
+- 操作別の実装契約は、Trim/Case（#313）、Remove Duplicates（#315）、Split/Combine（#314）、View Sort（#312）の各節にあります。GUI接続は #316 の範囲で、設計は[GUI（#316）](#gui316)にあります。
+- 状態: 1.0の方針として確定。最終確認日: 2027-01-01。
 - 関連文書: [SESSION_STATE_TRANSITIONS.md](SESSION_STATE_TRANSITIONS.md)（StateStamp）、[COMMAND_REGISTRY.md](COMMAND_REGISTRY.md)、[UNDO_HISTORY.md](UNDO_HISTORY.md)、[DATA_MODEL_PRINCIPLES.md](DATA_MODEL_PRINCIPLES.md)。
 
 ## 目的
@@ -78,7 +78,7 @@ validation は、表と検証規則の複製へ計画を適用して求めます
 ### 依存への影響
 
 - #314: 残りの受け入れ条件（preview後のatomic、header・schema変更通知、依存設定の再解決、1 Undo）を共通経路で満たします。Split/Combine側に通知処理を持たせず、`structure_changes` を構造変更通知（#343）へ渡すだけにします。
-- #316: preview表示、stale警告、確定操作を1つのGUI部品で実装できます。Commandごとの差は、操作名、説明、`danger` フラグだけです。Command RegistryとAlt KeyTipsの規約（#109・#113）に従います。
+- #316: preview表示、stale警告、確定操作を1つのGUI部品で実装できます。Commandごとの差は、操作名、説明、入力欄、sampleの列見出しです（[GUI（#316）](#gui316)）。`danger` フラグは#316の後続で扱います。Command RegistryとAlt KeyTipsの規約（#109・#113）に従います。
 - #343（構造変更ChangeSet）: 入口が `structure_changes` の1つになり、依存の再解決を一箇所で扱えます。
 
 ### リスクと対策
@@ -274,3 +274,97 @@ GUI専用にしません。
 - `apply_row_order_plan` は計画を作り直して一致を確認し、古い計画を拒否します。全行を置き換えて検証し、1回のUndoで記録します。並びが変わらないなら何も記録しません。
 - `CsvDocument` は1つのphysical sourceなので、この反映はsingle sourceだけです。複数sourceにまたがるViewは `reject_multi_source(source_count)` で拒否し、source内の並び替えか、行を明示的に移す別Commandを使います。
 - View Sort設定そのもの（`view.sort.*`）の保存・GUI接続は別Issueの範囲です。ここでは同じkeyを受け取って行順へ反映するcoreだけを提供します。
+
+## GUI（#316）
+
+状態: 設計済み・未実装。最終確認日: 2027-01-01。
+
+### 範囲
+
+| 区分 | 内容 |
+| --- | --- |
+| 対象 | 単一の `CsvDocument` に対する、View順の反映、Trim、大文字小文字変換、Split Column、Combine Columns、Remove Duplicates |
+| 対象外（後続Issue） | Filter結果の削除（`delete_filtered_rows`）、`danger` フラグと危険操作の分離表示、source別件数のpreview |
+| 対象外（他のIssue） | 置換（#258）、複数source、構造変更通知（#343） |
+
+対象外（後続Issue）の3項目は、coreに実装がありません。#316とは別のIssueを作成し、core、preview、Commandをまとめて扱います。#316では、無効なCommandや空の処理を先に登録しません。このため、Issue本文の「filtered rows delete」は#316では満たしません。
+
+### previewの置き場所
+
+- Commandを実行すると、modalのpreviewパネルを開きます。別windowは作りません。部品は `egui::Modal` で、全操作が共通の1つを使います。
+- 理由は、計画を作ってから確定するまで、表の編集とView操作を止められるためです。
+- パネルを開いている間のfocusは `Modal` です。他のworkspace commandは実行しません。
+
+パネルは上から次の順に並べます。
+
+1. 操作名と「CSVの値を書き換えます。表示だけの並べ替え・絞り込みとは異なります。」の説明
+2. 操作別の入力欄
+3. 「プレビュー」ボタン
+4. 件数（変更cell、移動する行、削除row、追加column、削除column。0の項目は出しません）
+5. 変更前と変更後のsample（先頭から最大20件。残りは「ほかN件」と表示します）
+6. validation違反（cellの番地と理由）と拒否理由
+7. stale警告
+8. 「確定」と「キャンセル」
+
+| Command | 入力欄と初期値 | sample |
+| --- | --- | --- |
+| View順を反映 | なし。現在のViewの並べ替え列と方向を読み取り専用で表示します | 元の行番号、新しい行番号、並べ替え列の値 |
+| Trim | 対象（選択列・選択範囲）、位置（両側・先頭・末尾。初期値は両側） | cellの番地、変更前、変更後 |
+| 大文字小文字 | 対象（選択列・選択範囲）、方向（大文字・小文字） | cellの番地、変更前、変更後 |
+| Split | 列（初期値は選択列）、区切り、新header（追加と削除ができる一覧。初期は2個）、元列を残すか（初期値は残す） | 行番号、元の値、分割後の各値 |
+| Combine | 列（順序を指定できる一覧）、separator、新header、元列を残すか（初期値は残す） | 行番号、元の各値、結合後の値 |
+| Remove Duplicates | key列（複数選択。初期値は選択列）、残す行（最初・最後。初期値は最初） | 削除する行番号、残る行番号、削除する行の値 |
+
+- View順の反映は、絞り込みで隠れた行も対象です。パネルにその旨を表示します。
+- 並べ替えが無いViewでは、View順の反映のパネルに「並べ替えが指定されていません」と表示し、確定を無効にします。
+- 並べ替えkeyは、表示の並べ替えと同じ列・方向・`Raw` 比較にします。画面の順と確定後の順が一致します。
+
+### 計画と確定
+
+1. 「プレビュー」は `plan_transform` を1回だけ呼びます。入力中に自動で再計画しません。全cellの検証が、入力のたびに走ることを避けるためです。
+2. 入力を変えたら、計画とpreviewを捨てます。
+3. 「確定」は、計画があり、validationが成功し、変更があり、staleでない場合だけ有効です。無効のときは、理由を1行で表示します。
+4. 「確定」は `commit_transform` だけを呼びます。成功したらパネルを閉じ、下部に件数を1行で示します。1回のUndoで戻せます。
+5. `commit_transform` が失敗したら、パネルを閉じずに理由を表示し、計画を捨てます。
+6. 「キャンセル」とEscは、何も変えずに閉じます。
+7. `plan_transform` が入力を拒否したら、理由をパネル内に表示します。
+
+stale判定は、`plan.stamp()` と `CsvDocument::transform_stamp()` の比較です。外部変更の再読込などで不一致になったら、「表が変わりました。プレビューをやり直してください。」と警告し、確定を無効にします。
+
+### previewは計画から作る
+
+GUIは、件数、sample、違反を自分で計算しません。表示するのは `TransformPlan` の内容だけです。
+
+現在の `TransformPlan` は、置換以外の変更前後を公開していません。#316では、coreに次を追加します。
+
+- `TransformPreview` に、移動する行数 `moved_rows` を追加します。View順の反映では、現在の `changed_cells`（移動行数×列数の概算）を表示しません。
+- `TransformPreview` に、操作別のsample `samples`（最大20件）と全件数を追加します。各sampleは、行番号、列番号（該当する場合）、変更前の値の一覧、変更後の値の一覧、残る行番号（重複除去だけ）を持ちます。
+- sampleは `plan_transform` が、計画と同じdocumentから作ります。
+
+### CommandとAlt KeyTips
+
+メニューは **編集 → データ整形** のサブメニューにまとめます。最上位のメニューは増やしません。表示メニューには置きません。表示メニューは非破壊の操作の場所だからです。
+
+| Command ID | 表示名 | Alt経路 |
+| --- | --- | --- |
+| `data.order.apply_view` | 現在の並べ順をCSVに反映 | Alt, E, D, O |
+| `data.text.trim` | 空白を除去 | Alt, E, D, T |
+| `data.text.case` | 大文字・小文字を変換 | Alt, E, D, C |
+| `data.column.split` | 列を分割 | Alt, E, D, S |
+| `data.column.combine` | 列を結合 | Alt, E, D, J |
+| `data.rows.remove_duplicates` | 重複行を削除 | Alt, E, D, D |
+
+- `E, D` は階層だけで、Commandを割り当てません。後続の `data.delete.filtered_rows` も、この階層の下に置きます。
+- 専用ショートカットは割り当てません。
+- 適用範囲は、Table Editorの通常focusです。有効条件は、CSVがあり、未適用のCSV textが無いことです。選択列が無いなどの不足は、パネル内で示します。
+- 表示名・説明・分類は、他のCommandと同じく翻訳カタログから引きます。分類は「編集」です。
+- Alt KeyTipsの階層をたどる操作は、まだ接続されていません（#113）。#316はCommandの登録とAlt経路の指定まで行います。Alt経路の到達確認は#113の接続後に行います。
+
+### テスト
+
+- 6つのCommandが登録され、IDとAlt経路が衝突しないこと。
+- キーボードだけで、入力、プレビュー、確定、キャンセルができること。
+- previewの件数とsampleが、確定後の内容と一致すること（core）。
+- キャンセル、validation失敗、staleで、正本・履歴・dirtyが変わらないこと。
+- 重複除去は、確定前に削除件数が表示されること。
+- 確定後のUndoが1回で戻ること。

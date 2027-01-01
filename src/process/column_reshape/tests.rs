@@ -1,5 +1,7 @@
 use tempfile::{TempDir, tempdir};
 
+use crate::process::calculation::StructureEdit;
+use crate::process::transform_plan::TransformOperation;
 use crate::process::{CsvDocument, DocumentError, ValidationRule, ValidationTarget};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -247,5 +249,103 @@ fn reused_header_with_a_header_rule_is_validated_and_rolled_back() -> TestResult
             .is_err()
     );
     assert_eq!(doc.csv_text()?, before);
+    Ok(())
+}
+
+/* {
+  "責務": {"split_operation": "元列を削除するSplitの操作入力を作る"},
+  "処理": ["列0を空白でheader x・yへ分ける入力を組み立てる"],
+  "引数": {},
+  "戻り値": {"operation": "plan_transformの入力"}
+} */
+fn split_operation() -> TransformOperation {
+    TransformOperation::Split {
+        column: 0,
+        delimiter: " ".into(),
+        headers: names(&["x", "y"]),
+        keep_source: false,
+    }
+}
+
+/* {
+  "責務": {"combine_operation": "列0と列2を結合する操作入力を作る"},
+  "処理": ["header acの結合入力を組み立てる"],
+  "引数": {"keep_sources": "元列を残すか"},
+  "戻り値": {"operation": "plan_transformの入力"}
+} */
+fn combine_operation(keep_sources: bool) -> TransformOperation {
+    TransformOperation::Combine {
+        columns: vec![0, 2],
+        separator: "-".into(),
+        header: "ac".into(),
+        keep_sources,
+    }
+}
+
+#[test]
+fn combine_plan_lists_structure_changes_in_apply_order() -> TestResult {
+    let (_d, doc) = document(&[&["a", "b", "c"], &["1", "2", "3"]])?;
+    let removed = doc.plan_transform(combine_operation(false))?;
+    assert_eq!(
+        removed.structure_changes(),
+        [
+            StructureEdit::InsertColumns { index: 3, count: 1 },
+            StructureEdit::DeleteColumns { index: 2, count: 1 },
+            StructureEdit::DeleteColumns { index: 0, count: 1 },
+        ]
+    );
+    let kept = doc.plan_transform(combine_operation(true))?;
+    assert_eq!(
+        kept.structure_changes(),
+        [StructureEdit::InsertColumns { index: 3, count: 1 }]
+    );
+    Ok(())
+}
+
+#[test]
+fn reshape_transform_plans_are_rejected_when_the_stamp_is_stale() -> TestResult {
+    for operation in [split_operation(), combine_operation(false)] {
+        let (_d, mut doc) = document(&[&["a", "b", "c"], &["1 2", "2", "3"]])?;
+        let plan = doc.plan_transform(operation)?;
+        // 値を戻しても世代は進むため、同じ内容でも古い計画になる
+        doc.set_cell(1, 1, "9")?;
+        doc.set_cell(1, 1, "2")?;
+        let before = doc.csv_text()?;
+        let history = doc.undo_history();
+        assert!(doc.commit_transform(&plan).is_err());
+        assert_eq!(doc.csv_text()?, before);
+        assert_eq!(doc.undo_history(), history);
+    }
+    Ok(())
+}
+
+#[test]
+fn reshape_transform_validation_conflict_changes_nothing() -> TestResult {
+    let operations = [
+        split_operation(),
+        TransformOperation::Combine {
+            columns: vec![0, 1],
+            separator: "-".into(),
+            header: "p".into(),
+            keep_sources: false,
+        },
+    ];
+    for mut operation in operations {
+        if let TransformOperation::Split { headers, .. } = &mut operation {
+            *headers = names(&["p", "y"]);
+        }
+        let (_d, mut doc) = document(&[&["p", "q"], &["a b", "1"]])?;
+        doc.set_validation_rule(
+            ValidationTarget::Header("p".to_owned()),
+            ValidationRule::AllowedValues(vec!["a b".to_owned()]),
+        )?;
+        let before = doc.csv_text()?;
+        let history = doc.undo_history();
+        let plan = doc.plan_transform(operation)?;
+        assert!(!plan.validation().is_valid());
+        assert!(doc.commit_transform(&plan).is_err());
+        assert_eq!(doc.csv_text()?, before);
+        assert_eq!(doc.undo_history(), history);
+    }
     Ok(())
 }

@@ -6,7 +6,7 @@ use crate::gui_commands::{
     CommandRegistry, CoreCommand, core_command_definitions, core_command_text,
 };
 
-use super::RowlyApp;
+use super::{RowlyApp, WorkspaceMode};
 
 // {
 //   "責務": { "KeyTips": "Alt KeyTipsの入力途中の状態を保持する" },
@@ -189,7 +189,10 @@ impl RowlyApp {
     //   "副作用": { "input": "取り込んだeventを削除する", "session": "確定した操作を実行する" }
     // }
     pub(super) fn handle_keytips(&mut self, ctx: &egui::Context) {
-        if self.file_dialog.is_some() || self.paste_format_dialog.is_some() {
+        if self.file_dialog.is_some()
+            || self.paste_format_dialog.is_some()
+            || self.view_layout.has_dialog()
+        {
             self.keytips.close();
             return;
         }
@@ -214,8 +217,13 @@ impl RowlyApp {
                 | CoreCommand::History
                 | CoreCommand::PasteFormat
                 | CoreCommand::WrapAll
+                | CoreCommand::Layout(_)
         ) {
             return self.run_file_command(ctx, command);
+        }
+        // Viewモード以外のレイアウト操作は、理由を利用者の言葉で示す
+        if matches!(command, CoreCommand::Layout(_)) && self.mode != WorkspaceMode::Viewer {
+            return self.set_status("view.layout.only_view", &[]);
         }
         let registry = match CommandRegistry::new(core_command_definitions()) {
             Ok(registry) => registry,
@@ -227,6 +235,7 @@ impl RowlyApp {
             Ok(CoreCommand::History) => self.history_panel_open = !self.history_panel_open,
             Ok(CoreCommand::PasteFormat) => self.request_paste_format(ctx),
             Ok(CoreCommand::WrapAll) => self.view.layout_mut().toggle_all(),
+            Ok(CoreCommand::Layout(command)) => self.run_layout_command(command),
             Ok(_) => {}
             Err(error) => self.set_status_raw(error.to_string()),
         }
@@ -265,6 +274,7 @@ impl RowlyApp {
                     'F' => self.t("menu.file"),
                     'E' => self.t("menu.edit"),
                     'V' => self.t("menu.view"),
+                    'L' => self.t("view.layout.group"),
                     other => other.to_string(),
                 };
                 (group, true)

@@ -26,6 +26,11 @@ impl RowlyApp {
         if self.document.is_none() || self.code_buffer_dirty {
             return;
         }
+        // ViewはCSVへ書き込まないため、形式を選ぶ貼り付けも拒否する
+        if self.mode == super::WorkspaceMode::Viewer {
+            self.set_status("view.layout.paste_refused", &[]);
+            return;
+        }
         self.paste_format_waiting = true;
         ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste);
     }

@@ -3,7 +3,7 @@
 ## 要約
 
 - 目的: CSV正本を変えずに表示を調整するViewの契約と、列レイアウトのGUI操作を定めます。
-- 状態: 契約は確定です。列の非表示・順序・固定・レイアウトのGUIは未実装です。
+- 状態: 契約は確定です。列レイアウトのGUIは実装済みです（残る差は[現行との差と確認](#現行との差と確認)）。Filter、Sort、コピーは未実装です。
 - 最終確認日: 2027-01-01
 - 関連文書: [GUIの土台](GUI_FOUNDATIONS.md)、[Command Registry](COMMAND_REGISTRY.md)、[GUI UX](GUI_UX_DESIGN.md)、[データモデルの原則](DATA_MODEL_PRINCIPLES.md)
 
@@ -206,7 +206,11 @@ Viewでは次を設定できます。
 
 ### 現行との差と確認
 
-現行のViewer（`show_table_preview`）は表のプレビューだけで、列の選択、コピー、Sort、Filterを持ちません。実装時は、Viewの選択、レイアウトの状態、`CommandContext`の有効条件を追加します。
+Viewer（`src/gui/view_grid.rs`、`src/gui/view_layout.rs`）は、レイアウトの適用と、対象列の選択（セルのクリックと左右キー）を持ちます。次は未実装です。
+
+- 範囲選択、上下キーの移動、コピー、Sort、Filter。固定行がSortとFilterを受けない規則は、これらを実装するときに適用します。
+- Projectへのレイアウトの保存と読込。現在はProjectでもsession-onlyです。
+- Viewモードへ切り替えるCommand ID。現在は`表示`メニューの「ビューアー」から切り替えます。
 
 受け入れ確認は次のとおりです。
 

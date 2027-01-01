@@ -434,4 +434,110 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "No se pudo crear el proyecto: {error}",
     ),
     ("project.created", "Proyecto creado en {path}"),
+    ("view.layout.group", "Diseño de columnas"),
+    (
+        "view.layout.only_view",
+        "El diseño se usa en el modo de vista",
+    ),
+    (
+        "view.layout.dormant",
+        "Hay {count} ajuste(s) de columnas no encontradas",
+    ),
+    (
+        "view.layout.freeze_too_big",
+        "La zona fija supera la ventana, así que también se desplaza",
+    ),
+    (
+        "view.layout.paste_refused",
+        "No se puede pegar en la vista (las columnas ocultas no se sobrescriben). Pegue en Edición",
+    ),
+    (
+        "view.layout.cannot_hide_last",
+        "No se puede ocultar la última columna",
+    ),
+    (
+        "view.layout.ambiguous",
+        "Varias columnas tienen este encabezado; no se puede cambiar su diseño",
+    ),
+    (
+        "view.layout.invalid_width",
+        "Indique un ancho mayor que 0 y de 10000 como máximo",
+    ),
+    (
+        "view.layout.invalid_number",
+        "Introduzca un entero de 0 o más",
+    ),
+    (
+        "view.layout.reset_done",
+        "Diseño restablecido ({count} ajuste(s) inactivos eliminados)",
+    ),
+    (
+        "view.layout.nothing_undo",
+        "No hay cambios de diseño que deshacer",
+    ),
+    ("view.layout.undone", "Cambio de diseño deshecho"),
+    ("view.layout.none_hidden", "No hay columnas ocultas"),
+    ("view.layout.show", "Mostrar"),
+    ("view.layout.missing", "Inactivo (no encontrada)"),
+    ("view.layout.duplicated", "Inactivo (encabezado repetido)"),
+    ("view.layout.close", "Cerrar"),
+    ("view.layout.apply", "Aplicar"),
+    ("view.layout.cancel", "Cancelar"),
+    ("view.layout.freeze_here", "Inmovilizar hasta esta columna"),
+    ("command.column_hide.name", "Ocultar columna"),
+    (
+        "command.column_hide.description",
+        "Oculta la columna seleccionada.",
+    ),
+    ("command.column_show.name", "Mostrar columnas"),
+    (
+        "command.column_show.description",
+        "Elige columnas ocultas para mostrarlas.",
+    ),
+    ("command.column_show_all.name", "Mostrar todas las columnas"),
+    (
+        "command.column_show_all.description",
+        "Muestra todas las columnas ocultas.",
+    ),
+    (
+        "command.column_move_left.name",
+        "Mover columna a la izquierda",
+    ),
+    (
+        "command.column_move_left.description",
+        "Mueve la columna seleccionada a la izquierda.",
+    ),
+    (
+        "command.column_move_right.name",
+        "Mover columna a la derecha",
+    ),
+    (
+        "command.column_move_right.description",
+        "Mueve la columna seleccionada a la derecha.",
+    ),
+    ("command.column_width.name", "Definir ancho de columna"),
+    (
+        "command.column_width.description",
+        "Define el ancho de la columna seleccionada.",
+    ),
+    ("command.freeze_rows.name", "Inmovilizar filas"),
+    (
+        "command.freeze_rows.description",
+        "Define cuántas filas de datos quedan arriba.",
+    ),
+    ("command.freeze_columns.name", "Inmovilizar columnas"),
+    (
+        "command.freeze_columns.description",
+        "Define cuántas columnas quedan a la izquierda.",
+    ),
+    ("command.layout_reset.name", "Restablecer diseño"),
+    (
+        "command.layout_reset.description",
+        "Restaura visibilidad, orden, ancho e inmovilización.",
+    ),
+    ("command.layout_undo.name", "Deshacer diseño"),
+    (
+        "command.layout_undo.description",
+        "Deshace el último cambio de diseño.",
+    ),
 ];

@@ -449,4 +449,113 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Impossible de créer le projet : {error}",
     ),
     ("project.created", "Projet créé : {path}"),
+    ("view.layout.group", "Disposition des colonnes"),
+    (
+        "view.layout.only_view",
+        "La disposition s’utilise en mode affichage",
+    ),
+    (
+        "view.layout.dormant",
+        "{count} réglage(s) de colonnes introuvables",
+    ),
+    (
+        "view.layout.freeze_too_big",
+        "La zone figée dépasse la fenêtre et défile aussi",
+    ),
+    (
+        "view.layout.paste_refused",
+        "Impossible de coller dans l’affichage (les colonnes masquées ne sont pas écrasées). Collez en édition",
+    ),
+    (
+        "view.layout.cannot_hide_last",
+        "Impossible de masquer la dernière colonne",
+    ),
+    (
+        "view.layout.ambiguous",
+        "Plusieurs colonnes ont cet en-tête ; sa disposition ne peut pas changer",
+    ),
+    (
+        "view.layout.invalid_width",
+        "Saisissez une largeur supérieure à 0 et au plus 10000",
+    ),
+    (
+        "view.layout.invalid_number",
+        "Saisissez un entier supérieur ou égal à 0",
+    ),
+    (
+        "view.layout.reset_done",
+        "Disposition réinitialisée ({count} réglage(s) en veille supprimés)",
+    ),
+    (
+        "view.layout.nothing_undo",
+        "Aucune modification de disposition à annuler",
+    ),
+    ("view.layout.undone", "Modification de disposition annulée"),
+    ("view.layout.none_hidden", "Aucune colonne masquée"),
+    ("view.layout.show", "Afficher"),
+    ("view.layout.missing", "En veille (introuvable)"),
+    ("view.layout.duplicated", "En veille (en-tête en double)"),
+    ("view.layout.close", "Fermer"),
+    ("view.layout.apply", "Appliquer"),
+    ("view.layout.cancel", "Annuler"),
+    ("view.layout.freeze_here", "Figer jusqu’à cette colonne"),
+    ("command.column_hide.name", "Masquer la colonne"),
+    (
+        "command.column_hide.description",
+        "Masque la colonne sélectionnée.",
+    ),
+    ("command.column_show.name", "Afficher des colonnes"),
+    (
+        "command.column_show.description",
+        "Choisit les colonnes masquées à afficher.",
+    ),
+    (
+        "command.column_show_all.name",
+        "Afficher toutes les colonnes",
+    ),
+    (
+        "command.column_show_all.description",
+        "Affiche toutes les colonnes masquées.",
+    ),
+    (
+        "command.column_move_left.name",
+        "Déplacer la colonne à gauche",
+    ),
+    (
+        "command.column_move_left.description",
+        "Déplace la colonne sélectionnée vers la gauche.",
+    ),
+    (
+        "command.column_move_right.name",
+        "Déplacer la colonne à droite",
+    ),
+    (
+        "command.column_move_right.description",
+        "Déplace la colonne sélectionnée vers la droite.",
+    ),
+    ("command.column_width.name", "Définir la largeur"),
+    (
+        "command.column_width.description",
+        "Définit la largeur de la colonne sélectionnée.",
+    ),
+    ("command.freeze_rows.name", "Figer des lignes"),
+    (
+        "command.freeze_rows.description",
+        "Définit le nombre de lignes figées en haut.",
+    ),
+    ("command.freeze_columns.name", "Figer des colonnes"),
+    (
+        "command.freeze_columns.description",
+        "Définit le nombre de colonnes figées à gauche.",
+    ),
+    ("command.layout_reset.name", "Réinitialiser la disposition"),
+    (
+        "command.layout_reset.description",
+        "Rétablit visibilité, ordre, largeur et volets figés.",
+    ),
+    ("command.layout_undo.name", "Annuler la disposition"),
+    (
+        "command.layout_undo.description",
+        "Annule la dernière modification de disposition.",
+    ),
 ];

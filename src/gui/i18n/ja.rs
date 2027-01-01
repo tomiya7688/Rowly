@@ -301,6 +301,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("help.shortcuts.col_name", "操作名"),
     ("help.shortcuts.col_shortcut", "ショートカット"),
     ("help.shortcuts.col_keytip", "KeyTip"),
+    (
+        "keytips.unassigned",
+        "このキーに割り当てられた操作はありません",
+    ),
     ("help.tasks.title", "よくある作業"),
     ("help.task.formula", "数式を書く"),
     ("help.task.cells", "セルの値を読む・書く"),

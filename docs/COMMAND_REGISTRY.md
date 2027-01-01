@@ -10,7 +10,7 @@ menu、toolbar、ショートカット、Command Palette、Alt KeyTipsが別々�
 
 GUI、DSL、CLI、Luauで意味が同じ操作は、最終的に共通のアプリケーションコマンドへ収束させます。
 
-この共有契約だけでは既存GUIの操作は変わりません。menu・toolbarへの配線、Command Palette、Alt表示と階層操作は未接続です。KeyTips 登録情報の登録成功は、実GUIでAltから到達できることの証拠にはなりません。これらの接続と操作確認は #109 / #113で続けます。
+この共有契約だけでは既存GUIの操作は変わりません。Alt表示と階層操作は `src/gui/keytips.rs` が基本定義の全操作へ接続しています。Command Paletteは未接続です。KeyTips 登録情報の登録成功は、実GUIでAltから到達できることの証拠にはなりません。これらの接続と操作確認は #109 / #113で続けます。
 
 ## 登録情報
 

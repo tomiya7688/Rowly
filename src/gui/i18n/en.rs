@@ -313,6 +313,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("help.shortcuts.col_name", "Command"),
     ("help.shortcuts.col_shortcut", "Shortcut"),
     ("help.shortcuts.col_keytip", "KeyTip"),
+    ("keytips.unassigned", "No command is assigned to this key"),
     ("help.tasks.title", "Common tasks"),
     ("help.task.formula", "Write a formula"),
     ("help.task.cells", "Read and write cell values"),

@@ -106,7 +106,7 @@ impl RowlyApp {
     //   "引数": { "self": "画面状態", "ctx": "focusを調べるegui context" },
     //   "戻り値": { "context": "Registryへ渡す状態" }
     // }
-    fn command_context(&self, ctx: &egui::Context) -> CommandContext {
+    pub(super) fn command_context(&self, ctx: &egui::Context) -> CommandContext {
         CommandContext {
             mode: match self.mode {
                 WorkspaceMode::TableEditor => CommandMode::TableEditor,

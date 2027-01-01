@@ -307,6 +307,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("help.shortcuts.col_name", "명령"),
     ("help.shortcuts.col_shortcut", "단축키"),
     ("help.shortcuts.col_keytip", "KeyTip"),
+    ("keytips.unassigned", "이 키에 할당된 작업이 없습니다"),
     ("help.tasks.title", "자주 하는 작업"),
     ("help.task.formula", "수식 쓰기"),
     ("help.task.cells", "셀 값 읽기·쓰기"),

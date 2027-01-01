@@ -76,7 +76,7 @@ Excel と Rowly で同じ作業を並べ、手数と迷いを比べます。Exce
 
 - 全てのGUI操作は、Commandとして登録し、Alt KeyTipsとCommand Paletteから到達できること（[COMMAND_REGISTRY.md](COMMAND_REGISTRY.md)）。
 - メニューの操作名の右に、そのコマンドのショートカット（例: Ctrl+S）を常に薄く表示する。割り当てが無い操作には何も表示しない。
-- Alt KeyTips（例: F、S）は、Alt キーを押している間だけ、操作名の上に表示する（Excel と同じ）。普段の画面には出さない。
+- Alt KeyTips（例: F、S）は、Alt キーを押している間だけ、操作名の上に表示する（Excel と同じ）。普段の画面には出さない。Alt を単独で押して離した場合は KeyTips mode に入り、mode の間も表示する。キーの順序と終了条件は [GUI_FOUNDATIONS.md](GUI_FOUNDATIONS.md) の「Alt KeyTips」に従う。Alt を押したまま、経路の文字を順に押しても実行できる。
 - 表示は言語に関係なく同じ文字にする（[LOCALIZATION.md](LOCALIZATION.md) のキー割り当て）。
 - 破壊的な操作（行の削除、外部の変更を上書きする保存）は、実行前に件数と影響を示す。
 - 日本語を最初から使えること（[GUI_FOUNDATIONS.md](GUI_FOUNDATIONS.md) の日本語フォント）。

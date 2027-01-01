@@ -32,6 +32,8 @@ mod help;
 mod history_panel;
 #[path = "gui/i18n.rs"]
 mod i18n;
+#[path = "gui/keytips.rs"]
+mod keytips;
 #[path = "gui/new_project.rs"]
 mod new_project;
 #[path = "gui/paste_format.rs"]
@@ -233,7 +235,7 @@ impl StatusMessage {
 
 // {
 //   責務: [RowlyApp: CSV documentとGUI各画面の状態を保持し、ユーザー操作をprocess APIへ仲介する。]
-//   フィールド: [mode/help_return_mode: 現在画面とhelpからの復帰先。 path_input/reference_input: pathとcell address入力。 code_buffer/code_buffer_dirty: CSV text編集値と未適用状態。 document/file_watcher: 開いたCSVと外部変更監視。 status/zoom: 表示messageと拡大率。 selection/selection_anchor: 選択cellと範囲起点。 editing/edit_value: inline edit状態と入力text。 validation_candidates_open/validation_candidate_index: 入力候補popup状態。 help: help viewer。 view: 表示だけの並べ替え状態と表示行から文書行への対応表。 history_panel_open: 操作履歴パネルの開閉。 paste_format_dialog/paste_format_waiting: 形式を選んで貼り付ける確認画面と、貼り付けイベント待ちの印。 file_dialog: 新規作成・別名保存・コピー保存・破棄確認の画面状態。 language: 画面の表示言語。]
+//   フィールド: [mode/help_return_mode: 現在画面とhelpからの復帰先。 path_input/reference_input: pathとcell address入力。 code_buffer/code_buffer_dirty: CSV text編集値と未適用状態。 document/file_watcher: 開いたCSVと外部変更監視。 status/zoom: 表示messageと拡大率。 selection/selection_anchor: 選択cellと範囲起点。 editing/edit_value: inline edit状態と入力text。 validation_candidates_open/validation_candidate_index: 入力候補popup状態。 help: help viewer。 view: 表示だけの並べ替え状態と表示行から文書行への対応表。 history_panel_open: 操作履歴パネルの開閉。 keytips: Alt KeyTipsの入力途中の状態。 paste_format_dialog/paste_format_waiting: 形式を選んで貼り付ける確認画面と、貼り付けイベント待ちの印。 file_dialog: 新規作成・別名保存・コピー保存・破棄確認の画面状態。 language: 画面の表示言語。]
 // }
 pub struct RowlyApp {
     mode: WorkspaceMode,
@@ -263,6 +265,7 @@ pub struct RowlyApp {
     help: help::HelpViewer,
     view: view_order::ViewOrderState,
     history_panel_open: bool,
+    keytips: keytips::KeyTips,
     paste_format_dialog: Option<paste_format::PasteFormatDialog>,
     paste_format_waiting: bool,
     file_dialog: Option<file_actions::FileDialog>,
@@ -306,6 +309,7 @@ impl Default for RowlyApp {
             help: help::HelpViewer::default(),
             view: view_order::ViewOrderState::default(),
             history_panel_open: false,
+            keytips: keytips::KeyTips::default(),
             paste_format_dialog: None,
             paste_format_waiting: false,
             file_dialog: None,
@@ -569,12 +573,13 @@ impl RowlyApp {
 impl eframe::App for RowlyApp {
     // {
     //   責務: [update: egui frameごとに外部変更とGUI操作を処理し各panelを描画する。]
-    //   処理: [change polling・grid keyboard・menu・toolbar・conflict・status・workspaceの順に実行する。]
+    //   処理: [change polling・KeyTips・grid keyboard・menu・toolbar・conflict・status・workspaceの順に実行する。]
     //   引数: [self: frame間で保持するRowlyApp状態。 ctx: 現在のegui context。 _frame: eframe frame handle。]
     //   戻り値: [(): 1 frame分のGUIを更新する。]
     // }
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_external_changes();
+        self.handle_keytips(ctx);
         self.handle_file_shortcuts(ctx);
         self.handle_grid_keys(ctx);
         self.handle_calculation_shortcuts(ctx);
@@ -586,6 +591,7 @@ impl eframe::App for RowlyApp {
         self.show_paste_format_dialog(ctx);
         self.show_file_dialog(ctx);
         self.show_workspace(ctx);
+        self.show_keytips(ctx);
     }
 }
 

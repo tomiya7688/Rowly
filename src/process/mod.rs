@@ -32,6 +32,7 @@ pub mod pivot;
 pub mod print_layout;
 pub mod profile;
 pub mod remove_duplicates;
+pub mod replace;
 pub mod sort_rows;
 pub mod text_transform;
 pub mod transform_plan;
@@ -65,6 +66,7 @@ pub use profile::{
     ColumnProfile, FrequentValue, NumericRange, ProfileAccumulator, ProfileOptions, ProfileScope,
 };
 pub use remove_duplicates::{DuplicatePlan, KeepPolicy, RemovedRow};
+pub use replace::{MatchMode, ReplacePlan, ReplaceRequest, ReplaceScope};
 pub use sort_rows::{RowOrderPlan, SortDirection, SortKey, SortKind, reject_multi_source};
 pub use text_transform::{
     CaseMode, PlannedChange, TextTransform, TextTransformPlan, TransformTarget, TrimMode,

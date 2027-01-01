@@ -176,4 +176,13 @@ Replace Allはscope全体で1操作です。
 - StateStamp変更後の古いpreviewをそのままcommitしない
 - Code検索がcanonical CSVを直接変更しない
 
+## 実装状況
+
+#258 のうち単一sourceの置換は `src/process/replace.rs` にあります。`TransformOperation::Replace` として `plan_transform` / `commit_transform` を通るため、StateStamp確認・全件validation・1 Undoは他の変換と同じ経路です。
+
+- 対象は source全体、選択範囲、物理行の一覧（表示行は呼び出し側が解決）、1cellで、列の限定とheaderの指定ができます。
+- 一致は完全・部分・前方・後方と大文字小文字の区別です。Replace Oneは指定cell内の一致を置き換えます。
+- header変更の有無は `ReplacePlan::changes_header` で返します。通知の接続は未実装です。
+- 未実装: logical table全体（複数source。#243 待ち）、正規表現、Viewの変更検知、検索core（#257）との統合。
+
 この日本語版を検索・置換の正本とします。

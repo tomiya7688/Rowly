@@ -257,7 +257,9 @@ GUI専用にしません。
 - 計画は適用時に作り直して比較し、計画後にcellが変わっていれば拒否します。対象列が範囲外、またはその列を持たない行がある場合も拒否します。
 - 列追加・値設定・元列削除を1つのtransactionにまとめ、Undoは1回です。途中で失敗した場合はrollbackし、documentは変更されません。
 - 検証ruleのtarget indexは `insert_columns`/`delete_columns` と同じ規則で追従します。新しい値が規則に反する場合は全体を拒否します。
-- View設定・Calculation Bindingのidentity再解決は構造変更通知（#343）の範囲です。ここでは扱いません。
+- `plan_transform` の `structure_changes` は適用順の列変更です。Splitは元列の直後への列追加と、元列を削除する場合の列削除です。Combineは最も右の元列の直後への列追加と、元列を削除する場合の右の列からの削除です。
+- 呼び出し側は `commit_transform` が成功した後に、この一覧を依存先へ渡します。失敗時は渡しません。
+- View設定・Calculation Bindingのidentity再解決は構造変更通知（#343）の範囲で、未接続です。View設定の再解決規則と、Undo/Redo時の通知は未定義です。
 - 1つの `CsvDocument` は1つのphysical sourceです。source間の列結合は扱いません。
 
 ## View Sort順を正本へ反映（#312）

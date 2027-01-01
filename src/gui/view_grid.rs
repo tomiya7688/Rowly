@@ -26,6 +26,7 @@ impl RowlyApp {
     //     "休眠した指定の件数を表の上に出す",
     //     "見出し・固定行・固定列はscroll位置に貼り付けて描画する",
     //     "固定部分が画面より大きい軸は貼り付けずにscrollさせ、注記を出す",
+    //     "現在の検索結果のセルを枠で示し、要求があれば固定部分に隠れない位置へscrollする",
     //     "列見出しの右クリックmenuから同じCommandを実行する"
     //   ],
     //   "引数": { "ui": "描画先" },
@@ -69,6 +70,8 @@ impl RowlyApp {
             ui.label(self.t("view.layout.freeze_too_big"));
         }
 
+        let found = self.search.current_cell();
+        let scroll = std::mem::take(&mut self.search.scroll_pending);
         let mut action = None;
         let mut clicked = None;
         egui::ScrollArea::both()
@@ -80,6 +83,38 @@ impl RowlyApp {
                 let clip = ui.clip_rect();
                 let first = (viewport.min.y / ROW_HEIGHT).floor().max(0.0) as usize;
                 let last = ((viewport.max.y / ROW_HEIGHT).ceil() as usize).min(row_count);
+                // 画面外の結果は描画されないので、座標を計算してscrollする
+                let target_index = found.and_then(|cell| {
+                    let index = resolved
+                        .columns
+                        .iter()
+                        .position(|c| c.column == cell.column())?;
+                    Some((cell.row(), index))
+                });
+                if let Some((row, index)) = target_index.filter(|_| scroll) {
+                    // 固定済みの軸は常に見えるので動かさず、他は固定部分の分だけ広げる
+                    let (x, width) = if index < sticky_columns {
+                        (viewport.min.x, 0.0)
+                    } else if pin_columns {
+                        (lefts[index] - frozen_width, frozen_width + widths[index])
+                    } else {
+                        (lefts[index], widths[index])
+                    };
+                    let top = row as f32 * ROW_HEIGHT;
+                    let pinned_height = sticky_rows as f32 * ROW_HEIGHT;
+                    let (y, height) = if row < sticky_rows {
+                        (viewport.min.y, 0.0)
+                    } else if pin_rows {
+                        (top - pinned_height, pinned_height + ROW_HEIGHT)
+                    } else {
+                        (top, ROW_HEIGHT)
+                    };
+                    let rect = egui::Rect::from_min_size(
+                        origin + egui::vec2(x, y),
+                        egui::vec2(width, height),
+                    );
+                    ui.scroll_to_rect(rect, None);
+                }
                 // 後に描くものが上に重なるので、固定でない部分から順に描く
                 let scrolling_rows = first.max(sticky_rows)..last;
                 let layers = [(false, false), (false, true), (true, false), (true, true)];
@@ -125,6 +160,15 @@ impl RowlyApp {
                             let selected =
                                 target == Some(column) && (row == 0 || row == self.selection.row());
                             paint_cell(ui, clip, rect, &text, color, selected);
+                            if found == Some(CellRef::new(row, column)) {
+                                // 現在の検索結果を枠で示す
+                                ui.painter().with_clip_rect(clip).rect_stroke(
+                                    rect,
+                                    0.0,
+                                    ui.visuals().selection.stroke,
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
                             let response = ui.interact(
                                 rect.intersect(clip),
                                 ui.id().with(("view_cell", row, column)),

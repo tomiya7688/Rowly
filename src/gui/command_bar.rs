@@ -11,7 +11,7 @@ use super::{
 impl RowlyApp {
     // {
     //   責務: [show_menu: file・edit・help menuを描画し、選択操作を実行する。]
-    //   処理: [menu actionを記録してUI描画後にfile系command・undo・redo・help遷移を呼ぶ。]
+    //   処理: [menu actionを記録してUI描画後に検索・置換・file系command・undo・redo・help遷移を呼ぶ。]
     //   引数: [self: 表示状態と操作対象document。 ctx: menu描画先。]
     //   戻り値: [(): menu表示と選択された操作を反映する。],
     //   補足: [Open・Save・Undo・Redo・Historyの右側にRegistry由来のshortcutを常に、Alt KeyTipsをAlt押下中とKeyTips mode中だけ淡色で表示する。]
@@ -20,6 +20,7 @@ impl RowlyApp {
         // Alt押下中とKeyTips mode中だけAlt KeyTipsを表示する（入力イベントで再描画される）
         let alt_held = ctx.input(|i| i.modifiers.alt) || self.keytips.is_active();
         let mut file_command = None;
+        let mut search_command = None;
         let mut layout_command = None;
         let mut calculation_apply_requested = false;
         let mut calculation_recalculate_requested = false;
@@ -105,6 +106,7 @@ impl RowlyApp {
                         self.request_paste_format(ctx);
                         ui.close_menu();
                     }
+                    search_command = self.search_menu_items(ui, ctx, alt_held);
                     // データ整形（正本CSVを書き換える操作。表示の操作とは分ける）
                     let can_transform = self.document.is_some()
                         && !self.code_buffer_dirty
@@ -265,6 +267,9 @@ impl RowlyApp {
         });
         if let Some(language) = language_requested {
             self.set_language(language);
+        }
+        if let Some(command) = search_command {
+            self.run_command(ctx, command);
         }
         if let Some(command) = data_command {
             self.run_command(ctx, command);

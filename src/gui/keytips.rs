@@ -6,6 +6,7 @@ use crate::gui_commands::{
     CommandRegistry, CoreCommand, core_command_definitions, core_command_text,
 };
 
+use super::search_panel::is_search_command;
 use super::{RowlyApp, WorkspaceMode};
 
 // {
@@ -225,7 +226,8 @@ impl RowlyApp {
                 | CoreCommand::CombineColumns
                 | CoreCommand::RemoveDuplicates
                 | CoreCommand::Layout(_)
-        ) {
+        ) && !is_search_command(command)
+        {
             return self.run_file_command(ctx, command);
         }
         // Viewモード以外のレイアウト操作は、理由を利用者の言葉で示す
@@ -242,6 +244,7 @@ impl RowlyApp {
             Ok(CoreCommand::History) => self.history_panel_open = !self.history_panel_open,
             Ok(CoreCommand::PasteFormat) => self.request_paste_format(ctx),
             Ok(CoreCommand::WrapAll) => self.view.layout_mut().toggle_all(),
+            Ok(command) if is_search_command(command) => self.run_search_command(ctx, command),
             Ok(
                 command @ (CoreCommand::ApplyViewOrder
                 | CoreCommand::TrimText

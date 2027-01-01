@@ -3,6 +3,7 @@
 mod context;
 mod core;
 mod registry;
+mod view_layout;
 
 pub use context::{CommandContext, CommandFocus, CommandMode, CommandScope};
 pub use core::{
@@ -12,3 +13,4 @@ pub use core::{
 pub use registry::{
     CommandDefinition, CommandDispatchError, CommandRegistry, CommandRegistryError,
 };
+pub use view_layout::{LayoutCommand, layout_command_definitions};

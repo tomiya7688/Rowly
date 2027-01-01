@@ -6,7 +6,7 @@ use crate::gui_commands::{
     CommandRegistry, CoreCommand, core_command_definitions, core_command_text,
 };
 
-use super::RowlyApp;
+use super::{RowlyApp, WorkspaceMode};
 
 // {
 //   "責務": { "KeyTips": "Alt KeyTipsの入力途中の状態を保持する" },
@@ -192,6 +192,7 @@ impl RowlyApp {
         if self.file_dialog.is_some()
             || self.paste_format_dialog.is_some()
             || self.transform_panel.is_some()
+            || self.view_layout.has_dialog()
         {
             self.keytips.close();
             return;
@@ -223,8 +224,13 @@ impl RowlyApp {
                 | CoreCommand::SplitColumn
                 | CoreCommand::CombineColumns
                 | CoreCommand::RemoveDuplicates
+                | CoreCommand::Layout(_)
         ) {
             return self.run_file_command(ctx, command);
+        }
+        // Viewモード以外のレイアウト操作は、理由を利用者の言葉で示す
+        if matches!(command, CoreCommand::Layout(_)) && self.mode != WorkspaceMode::Viewer {
+            return self.set_status("view.layout.only_view", &[]);
         }
         let registry = match CommandRegistry::new(core_command_definitions()) {
             Ok(registry) => registry,
@@ -244,6 +250,7 @@ impl RowlyApp {
                 | CoreCommand::CombineColumns
                 | CoreCommand::RemoveDuplicates),
             ) => self.open_transform_panel(command),
+            Ok(CoreCommand::Layout(command)) => self.run_layout_command(command),
             Ok(_) => {}
             Err(error) => self.set_status_raw(error.to_string()),
         }
@@ -283,6 +290,7 @@ impl RowlyApp {
                     'F' => self.t("menu.file"),
                     'E' => self.t("menu.edit"),
                     'V' => self.t("menu.view"),
+                    'L' => self.t("view.layout.group"),
                     other => other.to_string(),
                 };
                 (group, true)

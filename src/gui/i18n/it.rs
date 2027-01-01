@@ -560,4 +560,107 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Non c'è nulla da modificare.",
     ),
     ("transform.done", "Pulizia applicata:"),
+    ("view.layout.group", "Layout delle colonne"),
+    (
+        "view.layout.only_view",
+        "Il layout si usa in modalità visualizzazione",
+    ),
+    (
+        "view.layout.dormant",
+        "{count} impostazioni di colonne non trovate",
+    ),
+    (
+        "view.layout.freeze_too_big",
+        "L’area bloccata supera la finestra, quindi scorre anch’essa",
+    ),
+    (
+        "view.layout.paste_refused",
+        "Non si può incollare nella vista (le colonne nascoste non vengono sovrascritte). Incolla in modifica",
+    ),
+    (
+        "view.layout.cannot_hide_last",
+        "Impossibile nascondere l’ultima colonna",
+    ),
+    (
+        "view.layout.ambiguous",
+        "Più colonne hanno questa intestazione: il layout non si può modificare",
+    ),
+    (
+        "view.layout.invalid_width",
+        "Inserisci una larghezza maggiore di 0 e al massimo 10000",
+    ),
+    (
+        "view.layout.invalid_number",
+        "Inserisci un numero intero pari o superiore a 0",
+    ),
+    (
+        "view.layout.reset_done",
+        "Layout ripristinato ({count} impostazioni inattive rimosse)",
+    ),
+    (
+        "view.layout.nothing_undo",
+        "Nessuna modifica del layout da annullare",
+    ),
+    ("view.layout.undone", "Modifica del layout annullata"),
+    ("view.layout.none_hidden", "Nessuna colonna nascosta"),
+    ("view.layout.show", "Mostra"),
+    ("view.layout.missing", "Inattiva (non trovata)"),
+    (
+        "view.layout.duplicated",
+        "Inattiva (intestazione duplicata)",
+    ),
+    ("view.layout.close", "Chiudi"),
+    ("view.layout.apply", "Applica"),
+    ("view.layout.cancel", "Annulla"),
+    ("view.layout.freeze_here", "Blocca fino a questa colonna"),
+    ("command.column_hide.name", "Nascondi colonna"),
+    (
+        "command.column_hide.description",
+        "Nasconde la colonna selezionata.",
+    ),
+    ("command.column_show.name", "Mostra colonne"),
+    (
+        "command.column_show.description",
+        "Sceglie le colonne nascoste da mostrare.",
+    ),
+    ("command.column_show_all.name", "Mostra tutte le colonne"),
+    (
+        "command.column_show_all.description",
+        "Mostra tutte le colonne nascoste.",
+    ),
+    ("command.column_move_left.name", "Sposta colonna a sinistra"),
+    (
+        "command.column_move_left.description",
+        "Sposta la colonna selezionata a sinistra.",
+    ),
+    ("command.column_move_right.name", "Sposta colonna a destra"),
+    (
+        "command.column_move_right.description",
+        "Sposta la colonna selezionata a destra.",
+    ),
+    ("command.column_width.name", "Imposta larghezza colonna"),
+    (
+        "command.column_width.description",
+        "Imposta la larghezza della colonna selezionata.",
+    ),
+    ("command.freeze_rows.name", "Blocca righe"),
+    (
+        "command.freeze_rows.description",
+        "Imposta quante righe di dati restano in alto.",
+    ),
+    ("command.freeze_columns.name", "Blocca colonne"),
+    (
+        "command.freeze_columns.description",
+        "Imposta quante colonne restano a sinistra.",
+    ),
+    ("command.layout_reset.name", "Ripristina layout"),
+    (
+        "command.layout_reset.description",
+        "Ripristina visibilità, ordine, larghezza e blocco.",
+    ),
+    ("command.layout_undo.name", "Annulla layout"),
+    (
+        "command.layout_undo.description",
+        "Annulla l’ultima modifica del layout.",
+    ),
 ];

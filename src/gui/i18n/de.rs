@@ -563,4 +563,101 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ),
     ("transform.reason.no_changes", "Es gibt nichts zu ändern."),
     ("transform.done", "Bereinigung angewendet:"),
+    ("view.layout.group", "Spaltenlayout"),
+    (
+        "view.layout.only_view",
+        "Das Layout gilt nur im Ansichtsmodus",
+    ),
+    (
+        "view.layout.dormant",
+        "{count} Einstellung(en) für nicht gefundene Spalten",
+    ),
+    (
+        "view.layout.freeze_too_big",
+        "Der fixierte Bereich ist größer als das Fenster und scrollt mit",
+    ),
+    (
+        "view.layout.paste_refused",
+        "In der Ansicht kann nicht eingefügt werden (ausgeblendete Spalten bleiben erhalten). Bitte im Bearbeiten-Modus einfügen",
+    ),
+    (
+        "view.layout.cannot_hide_last",
+        "Die letzte Spalte kann nicht ausgeblendet werden",
+    ),
+    (
+        "view.layout.ambiguous",
+        "Mehrere Spalten haben diese Überschrift; ihr Layout kann nicht geändert werden",
+    ),
+    (
+        "view.layout.invalid_width",
+        "Breite größer als 0 und höchstens 10000 eingeben",
+    ),
+    ("view.layout.invalid_number", "Ganze Zahl ab 0 eingeben"),
+    (
+        "view.layout.reset_done",
+        "Layout zurückgesetzt ({count} ruhende Einstellung(en) entfernt)",
+    ),
+    (
+        "view.layout.nothing_undo",
+        "Keine Layoutänderung zum Rückgängigmachen",
+    ),
+    ("view.layout.undone", "Layoutänderung rückgängig gemacht"),
+    ("view.layout.none_hidden", "Keine ausgeblendeten Spalten"),
+    ("view.layout.show", "Einblenden"),
+    ("view.layout.missing", "Ruhend (nicht gefunden)"),
+    ("view.layout.duplicated", "Ruhend (doppelte Überschrift)"),
+    ("view.layout.close", "Schließen"),
+    ("view.layout.apply", "Anwenden"),
+    ("view.layout.cancel", "Abbrechen"),
+    ("view.layout.freeze_here", "Bis zu dieser Spalte fixieren"),
+    ("command.column_hide.name", "Spalte ausblenden"),
+    (
+        "command.column_hide.description",
+        "Blendet die gewählte Spalte aus.",
+    ),
+    ("command.column_show.name", "Spalten einblenden"),
+    (
+        "command.column_show.description",
+        "Wählt ausgeblendete Spalten zum Einblenden.",
+    ),
+    ("command.column_show_all.name", "Alle Spalten einblenden"),
+    (
+        "command.column_show_all.description",
+        "Blendet alle verborgenen Spalten ein.",
+    ),
+    ("command.column_move_left.name", "Spalte nach links"),
+    (
+        "command.column_move_left.description",
+        "Verschiebt die gewählte Spalte nach links.",
+    ),
+    ("command.column_move_right.name", "Spalte nach rechts"),
+    (
+        "command.column_move_right.description",
+        "Verschiebt die gewählte Spalte nach rechts.",
+    ),
+    ("command.column_width.name", "Spaltenbreite festlegen"),
+    (
+        "command.column_width.description",
+        "Legt die Breite der gewählten Spalte fest.",
+    ),
+    ("command.freeze_rows.name", "Zeilen fixieren"),
+    (
+        "command.freeze_rows.description",
+        "Legt fest, wie viele Datenzeilen oben bleiben.",
+    ),
+    ("command.freeze_columns.name", "Spalten fixieren"),
+    (
+        "command.freeze_columns.description",
+        "Legt fest, wie viele Spalten links bleiben.",
+    ),
+    ("command.layout_reset.name", "Layout zurücksetzen"),
+    (
+        "command.layout_reset.description",
+        "Stellt Sichtbarkeit, Reihenfolge, Breite und Fixierung wieder her.",
+    ),
+    ("command.layout_undo.name", "Layoutänderung rückgängig"),
+    (
+        "command.layout_undo.description",
+        "Macht die letzte Layoutänderung rückgängig.",
+    ),
 ];

@@ -117,6 +117,7 @@ impl RowlyApp {
             focus: if self.file_dialog.is_some()
                 || self.paste_format_dialog.is_some()
                 || self.transform_panel.is_some()
+                || self.view_layout.has_dialog()
             {
                 CommandFocus::Modal
             } else if ctx.wants_keyboard_input() {
@@ -295,6 +296,7 @@ impl RowlyApp {
         self.code_buffer_dirty = false;
         self.document = Some(document);
         self.view = super::view_order::ViewOrderState::default();
+        self.view_layout = Default::default();
         self.calculation_engine = CalculationEngine::default();
         self.calculation_editor_target = None;
         self.project_session = None;

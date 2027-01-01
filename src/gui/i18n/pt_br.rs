@@ -551,4 +551,110 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ),
     ("transform.reason.no_changes", "Não há nada para alterar."),
     ("transform.done", "Limpeza aplicada:"),
+    ("view.layout.group", "Layout das colunas"),
+    (
+        "view.layout.only_view",
+        "O layout é usado no modo de visualização",
+    ),
+    (
+        "view.layout.dormant",
+        "Há {count} configuração(ões) de colunas não encontradas",
+    ),
+    (
+        "view.layout.freeze_too_big",
+        "A área fixa é maior que a janela, por isso também rola",
+    ),
+    (
+        "view.layout.paste_refused",
+        "Não é possível colar na visualização (colunas ocultas não são sobrescritas). Cole na edição",
+    ),
+    (
+        "view.layout.cannot_hide_last",
+        "A última coluna não pode ser ocultada",
+    ),
+    (
+        "view.layout.ambiguous",
+        "Várias colunas têm este cabeçalho; o layout não pode ser alterado",
+    ),
+    (
+        "view.layout.invalid_width",
+        "Informe uma largura maior que 0 e até 10000",
+    ),
+    (
+        "view.layout.invalid_number",
+        "Informe um número inteiro de 0 ou mais",
+    ),
+    (
+        "view.layout.reset_done",
+        "Layout redefinido ({count} configuração(ões) inativas removidas)",
+    ),
+    (
+        "view.layout.nothing_undo",
+        "Não há alteração de layout para desfazer",
+    ),
+    ("view.layout.undone", "Alteração de layout desfeita"),
+    ("view.layout.none_hidden", "Não há colunas ocultas"),
+    ("view.layout.show", "Exibir"),
+    ("view.layout.missing", "Inativa (não encontrada)"),
+    ("view.layout.duplicated", "Inativa (cabeçalho duplicado)"),
+    ("view.layout.close", "Fechar"),
+    ("view.layout.apply", "Aplicar"),
+    ("view.layout.cancel", "Cancelar"),
+    ("view.layout.freeze_here", "Congelar até esta coluna"),
+    ("command.column_hide.name", "Ocultar coluna"),
+    (
+        "command.column_hide.description",
+        "Oculta a coluna selecionada.",
+    ),
+    ("command.column_show.name", "Exibir colunas"),
+    (
+        "command.column_show.description",
+        "Escolhe colunas ocultas para exibir.",
+    ),
+    ("command.column_show_all.name", "Exibir todas as colunas"),
+    (
+        "command.column_show_all.description",
+        "Exibe todas as colunas ocultas.",
+    ),
+    (
+        "command.column_move_left.name",
+        "Mover coluna para a esquerda",
+    ),
+    (
+        "command.column_move_left.description",
+        "Move a coluna selecionada para a esquerda.",
+    ),
+    (
+        "command.column_move_right.name",
+        "Mover coluna para a direita",
+    ),
+    (
+        "command.column_move_right.description",
+        "Move a coluna selecionada para a direita.",
+    ),
+    ("command.column_width.name", "Definir largura da coluna"),
+    (
+        "command.column_width.description",
+        "Define a largura da coluna selecionada.",
+    ),
+    ("command.freeze_rows.name", "Congelar linhas"),
+    (
+        "command.freeze_rows.description",
+        "Define quantas linhas de dados ficam no topo.",
+    ),
+    ("command.freeze_columns.name", "Congelar colunas"),
+    (
+        "command.freeze_columns.description",
+        "Define quantas colunas ficam à esquerda.",
+    ),
+    ("command.layout_reset.name", "Redefinir layout"),
+    (
+        "command.layout_reset.description",
+        "Restaura visibilidade, ordem, largura e congelamento.",
+    ),
+    ("command.layout_undo.name", "Desfazer layout"),
+    (
+        "command.layout_undo.description",
+        "Desfaz a última alteração de layout.",
+    ),
 ];

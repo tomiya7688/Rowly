@@ -63,6 +63,7 @@ impl RowlyApp {
                 self.document = Some(document);
                 // 開き直したら列幅と折り返しを既定に戻す
                 self.view.layout_mut().reset();
+                self.view_layout = Default::default();
                 self.calculation_engine = CalculationEngine::default();
                 self.project_session = None;
                 self.project_source_id = None;
@@ -129,6 +130,7 @@ impl RowlyApp {
                 self.document = Some(document);
                 // 開き直したら列幅と折り返しを既定に戻す
                 self.view.layout_mut().reset();
+                self.view_layout = Default::default();
                 self.file_watcher = watcher.ok();
                 self.calculation_engine = calculation_engine;
                 self.project_session = Some(session);
@@ -244,6 +246,7 @@ impl RowlyApp {
                     self.document = Some(document);
                     // 開き直したら列幅と折り返しを既定に戻す
                     self.view.layout_mut().reset();
+                    self.view_layout = Default::default();
                     self.file_watcher = watcher.ok();
                     self.calculation_engine = calculation_engine;
                     self.calculation_bindings_dirty = false;

@@ -503,4 +503,101 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ),
     ("transform.reason.no_changes", "There is nothing to change."),
     ("transform.done", "Data cleanup applied:"),
+    ("view.layout.group", "Column layout"),
+    ("view.layout.only_view", "Layout is available in View mode"),
+    (
+        "view.layout.dormant",
+        "{count} setting(s) refer to columns that were not found",
+    ),
+    (
+        "view.layout.freeze_too_big",
+        "The frozen area is larger than the window, so it scrolls too",
+    ),
+    (
+        "view.layout.paste_refused",
+        "Cannot paste in View (hidden columns are never overwritten). Paste in Edit instead",
+    ),
+    (
+        "view.layout.cannot_hide_last",
+        "The last column cannot be hidden",
+    ),
+    (
+        "view.layout.ambiguous",
+        "Several columns share this header, so its layout cannot be changed",
+    ),
+    (
+        "view.layout.invalid_width",
+        "Enter a width greater than 0 and at most 10000",
+    ),
+    (
+        "view.layout.invalid_number",
+        "Enter a whole number of 0 or more",
+    ),
+    (
+        "view.layout.reset_done",
+        "Layout reset ({count} dormant setting(s) removed)",
+    ),
+    (
+        "view.layout.nothing_undo",
+        "There is no layout change to undo",
+    ),
+    ("view.layout.undone", "Layout change undone"),
+    ("view.layout.none_hidden", "No hidden columns"),
+    ("view.layout.show", "Unhide"),
+    ("view.layout.missing", "Dormant (not found)"),
+    ("view.layout.duplicated", "Dormant (duplicate header)"),
+    ("view.layout.close", "Close"),
+    ("view.layout.apply", "Apply"),
+    ("view.layout.cancel", "Cancel"),
+    ("view.layout.freeze_here", "Freeze up to this column"),
+    ("command.column_hide.name", "Hide column"),
+    (
+        "command.column_hide.description",
+        "Hides the selected column.",
+    ),
+    ("command.column_show.name", "Unhide columns"),
+    (
+        "command.column_show.description",
+        "Lists hidden columns to show them again.",
+    ),
+    ("command.column_show_all.name", "Show all columns"),
+    (
+        "command.column_show_all.description",
+        "Shows every hidden column.",
+    ),
+    ("command.column_move_left.name", "Move column left"),
+    (
+        "command.column_move_left.description",
+        "Moves the selected column left.",
+    ),
+    ("command.column_move_right.name", "Move column right"),
+    (
+        "command.column_move_right.description",
+        "Moves the selected column right.",
+    ),
+    ("command.column_width.name", "Set column width"),
+    (
+        "command.column_width.description",
+        "Sets the width of the selected column.",
+    ),
+    ("command.freeze_rows.name", "Freeze rows"),
+    (
+        "command.freeze_rows.description",
+        "Sets how many data rows stay at the top.",
+    ),
+    ("command.freeze_columns.name", "Freeze columns"),
+    (
+        "command.freeze_columns.description",
+        "Sets how many columns stay at the left.",
+    ),
+    ("command.layout_reset.name", "Reset layout"),
+    (
+        "command.layout_reset.description",
+        "Restores default visibility, order, width and freeze.",
+    ),
+    ("command.layout_undo.name", "Undo layout change"),
+    (
+        "command.layout_undo.description",
+        "Undoes the last layout change.",
+    ),
 ];

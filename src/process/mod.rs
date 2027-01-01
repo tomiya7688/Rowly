@@ -39,6 +39,7 @@ pub mod transform_plan;
 pub mod transition_guard;
 mod validation;
 pub mod view_filter;
+pub mod view_layout;
 pub mod view_style;
 #[cfg(feature = "gui")]
 mod watcher;

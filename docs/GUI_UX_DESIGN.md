@@ -59,7 +59,7 @@ Excel と Rowly で同じ作業を並べ、手数と迷いを比べます。Exce
 | 3 | 列で並べ替える | 列内のセルを選び、「昇順」か「降順」を押す（2手）。出典: [Microsoft サポート（Excel の基本操作）](https://support.microsoft.com/en-us/excel/basic-tasks-in-excel) | 見出しを押すだけで並べ替え。元の CSV は変えず、表示だけを変える |
 | 4 | 条件で絞り込む | 表にしてからフィルターを使い、表示する値のチェックを外す。出典: [Microsoft サポート（Excel の基本操作）](https://support.microsoft.com/en-us/excel/basic-tasks-in-excel) | 絞り込み中であることを画面に出し、一手で解除できる |
 | 5 | 行を追加する | 行内のセルを選び、ホーム → 挿入 → シート行の挿入（2手）。右クリックからも可能。出典: [Microsoft サポート（行と列の挿入・削除）](https://support.microsoft.com/excel/get-started/insert-or-delete-rows-and-columns-in-excel) | 最終行の下へ、入力するだけで追加できる |
-| 6 | 探す | Ctrl+F で検索欄を開き、「次を検索」か「すべて検索」を押す。出典: [Microsoft サポート（検索と置換）](https://support.microsoft.com/en-us/office/find-or-replace-text-and-numbers-on-a-worksheet-0e304ca5-ecef-4808-b90f-fdb42f892e90) | 検索欄が常に見えている。全操作を Command Palette から探せる |
+| 6 | 探す | Ctrl+F で検索欄を開き、「次を検索」か「すべて検索」を押す。出典: [Microsoft サポート（検索と置換）](https://support.microsoft.com/en-us/office/find-or-replace-text-and-numbers-on-a-worksheet-0e304ca5-ecef-4808-b90f-fdb42f892e90) | Ctrl+F で表の直上に検索パネルを開き、入力して Enter で次へ進む（常設の検索欄は置かない。[SEARCH_REPLACE.md](SEARCH_REPLACE.md#gui259)）。全操作を Command Palette から探せる |
 | 7 | 取り消す | Ctrl+Z（クイックアクセスツールバーの「元に戻す」でも可） | Ctrl+Z。取り消しの内容を下部に一行で示す |
 | 8 | 保存する | Ctrl+S。初回は保存先とファイル名を選ぶ。出典: [Microsoft サポート（Excel の基本操作）](https://support.microsoft.com/en-us/excel/basic-tasks-in-excel) | Ctrl+S。CSV の生の値をそのまま保存する。変更件数を示す |
 | 9 | 表を別アプリへ渡す | Ctrl+C でコピーし、貼り付け先で Ctrl+V。書式や数式も一緒に貼られる。出典: [Microsoft サポート（セルのコピー）](https://support.microsoft.com/en-us/office/copy-cells-5816a5a7-2ee0-4d27-aed7-3a3b9f0a9ed2) | コピーは生の値で渡す。書式が必要なときだけ別の形式を選ぶ |

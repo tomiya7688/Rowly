@@ -789,6 +789,7 @@ impl RowlyApp {
         if self.mode != WorkspaceMode::TableEditor
             || ctx.wants_keyboard_input()
             || self.file_dialog.is_some()
+            || self.transform_panel.is_some()
         {
             return;
         }

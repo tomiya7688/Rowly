@@ -9,7 +9,7 @@ use super::{
 
 // {
 //   責務: [CoreCommand: Registryの最初のadapter接続対象となる既存GUI操作を識別する。],
-//   フィールド: [NewCsv: 保存先未割当のCSVを作る, Open: path欄のCSVを開く, Save: CSVを保存, SaveAs: 保存先を付け替えて保存, SaveCopy: コピーだけを保存, Undo/Redo: CSV編集履歴の移動, History: 操作履歴パネルの開閉, PasteFormat: 形式を選んで貼り付ける, WrapAll: 全列の折り返し表示を切り替える, NewProject: 新しいProjectを作る。]
+//   フィールド: [NewCsv: 保存先未割当のCSVを作る, Open: path欄のCSVを開く, Save: CSVを保存, SaveAs: 保存先を付け替えて保存, SaveCopy: コピーだけを保存, Undo/Redo: CSV編集履歴の移動, History: 操作履歴パネルの開閉, PasteFormat: 形式を選んで貼り付ける, WrapAll: 全列の折り返し表示を切り替える, NewProject: 新しいProjectを作る, ApplyViewOrder/TrimText/ChangeCase/SplitColumn/CombineColumns/RemoveDuplicates: previewを経由するデータ整形。]
 // }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CoreCommand {
@@ -24,6 +24,12 @@ pub enum CoreCommand {
     PasteFormat,
     WrapAll,
     NewProject,
+    ApplyViewOrder,
+    TrimText,
+    ChangeCase,
+    SplitColumn,
+    CombineColumns,
+    RemoveDuplicates,
     Layout(LayoutCommand),
 }
 
@@ -47,13 +53,19 @@ impl CoreCommand {
             Self::PasteFormat => "edit.paste_format",
             Self::WrapAll => "view.wrap_all",
             Self::NewProject => "project.new",
+            Self::ApplyViewOrder => "data.order.apply_view",
+            Self::TrimText => "data.text.trim",
+            Self::ChangeCase => "data.text.case",
+            Self::SplitColumn => "data.column.split",
+            Self::CombineColumns => "data.column.combine",
+            Self::RemoveDuplicates => "data.rows.remove_duplicates",
             Self::Layout(command) => command.id(),
         }
     }
 }
 
 // {
-//   責務: [core_command_definitions: NewCsv/Open/Save/SaveAs/SaveCopy/Undo/Redo/History/PasteFormat/WrapAll/NewProjectと列レイアウト操作の共通metadataを作る。],
+//   責務: [core_command_definitions: NewCsv/Open/Save/SaveAs/SaveCopy/Undo/Redo/History/PasteFormat/WrapAll/NewProject/データ整形6操作と列レイアウト操作の共通metadataを作る。],
 //   処理: [scope・動的enabled条件・shortcut・Alt階層を各操作へ設定する。],
 //   引数: [],
 //   戻り値: [Vec<CommandDefinition<CoreCommand>>: Registryへ登録する全定義。],
@@ -68,7 +80,7 @@ pub fn core_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
         modes: &[CommandMode::TableEditor, CommandMode::Viewer],
         focuses: &[CommandFocus::Workspace],
     };
-    vec![
+    let mut definitions = vec![
         CommandDefinition {
             id: CoreCommand::Open.id(),
             name: "CSVを開く",
@@ -217,10 +229,77 @@ pub fn core_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
             keytips_path: &["F", "P"],
             action: CoreCommand::NewProject,
         },
-    ]
-    .into_iter()
-    .chain(layout_command_definitions())
-    .collect()
+    ];
+    definitions.extend(data_command_definitions());
+    definitions.extend(layout_command_definitions());
+    definitions
+}
+
+// {
+//   "責務": { "data_command_definitions": "編集→データ整形の6操作のmetadataを作る" },
+//   "処理": ["Table Editorの通常focusだけを許し、CSVがあり未適用textが無い場合に有効にする", "Alt経路をE, Dの下へ割り当てる"],
+//   "引数": {},
+//   "戻り値": { "definitions": "6定義" }
+// }
+fn data_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
+    let scope = CommandScope {
+        modes: &[CommandMode::TableEditor],
+        focuses: &[CommandFocus::Workspace],
+    };
+    let entries: [(CoreCommand, &str, &str, &'static [&'static str]); 6] = [
+        (
+            CoreCommand::ApplyViewOrder,
+            "現在の並べ順をCSVに反映",
+            "画面の並べ替えの順にCSVの行を書き換えます。",
+            &["E", "D", "O"],
+        ),
+        (
+            CoreCommand::TrimText,
+            "空白を除去",
+            "選んだ列や範囲の前後の空白を除きます。",
+            &["E", "D", "T"],
+        ),
+        (
+            CoreCommand::ChangeCase,
+            "大文字・小文字を変換",
+            "選んだ列や範囲の大文字・小文字を変換します。",
+            &["E", "D", "C"],
+        ),
+        (
+            CoreCommand::SplitColumn,
+            "列を分割",
+            "区切り文字で1列を複数の列へ分けます。",
+            &["E", "D", "S"],
+        ),
+        (
+            CoreCommand::CombineColumns,
+            "列を結合",
+            "複数の列を区切り文字でつないで1列にします。",
+            &["E", "D", "J"],
+        ),
+        (
+            CoreCommand::RemoveDuplicates,
+            "重複行を削除",
+            "指定した列の値が同じ行を削除します。",
+            &["E", "D", "D"],
+        ),
+    ];
+    entries
+        .into_iter()
+        .map(
+            |(action, name, description, keytips_path)| CommandDefinition {
+                id: action.id(),
+                name,
+                description,
+                category: "編集",
+                scope,
+                enabled: |context| context.has_document && !context.has_unapplied_csv_text,
+                shortcuts: vec![],
+                keytips_path,
+                action,
+            },
+        )
+        .collect()
 }
 
 // {
@@ -298,6 +377,36 @@ pub fn core_command_text(language: Language, command: CoreCommand) -> CoreComman
             "command.new_project.name",
             "command.new_project.description",
             "command.category.file",
+        ),
+        CoreCommand::ApplyViewOrder => (
+            "command.apply_view_order.name",
+            "command.apply_view_order.description",
+            "command.category.edit",
+        ),
+        CoreCommand::TrimText => (
+            "command.trim.name",
+            "command.trim.description",
+            "command.category.edit",
+        ),
+        CoreCommand::ChangeCase => (
+            "command.change_case.name",
+            "command.change_case.description",
+            "command.category.edit",
+        ),
+        CoreCommand::SplitColumn => (
+            "command.split_column.name",
+            "command.split_column.description",
+            "command.category.edit",
+        ),
+        CoreCommand::CombineColumns => (
+            "command.combine_columns.name",
+            "command.combine_columns.description",
+            "command.category.edit",
+        ),
+        CoreCommand::RemoveDuplicates => (
+            "command.remove_duplicates.name",
+            "command.remove_duplicates.description",
+            "command.category.edit",
         ),
         CoreCommand::Layout(command) => command.text_keys(),
     };

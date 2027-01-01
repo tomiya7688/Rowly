@@ -27,6 +27,7 @@ impl RowlyApp {
         let mut calculation_show_requested = false;
         let mut help_target = None;
         let mut help_home = None;
+        let mut data_command = None;
         let mut language_requested: Option<Language> = None;
         egui::TopBottomPanel::top("menu_bar").show(ctx, |ui| {
             ui.horizontal(|ui| {
@@ -104,6 +105,33 @@ impl RowlyApp {
                         self.request_paste_format(ctx);
                         ui.close_menu();
                     }
+                    // データ整形（正本CSVを書き換える操作。表示の操作とは分ける）
+                    let can_transform = self.document.is_some()
+                        && !self.code_buffer_dirty
+                        && self.mode == WorkspaceMode::TableEditor;
+                    ui.menu_button(self.t("menu.edit.data"), |ui| {
+                        for command in [
+                            CoreCommand::ApplyViewOrder,
+                            CoreCommand::TrimText,
+                            CoreCommand::ChangeCase,
+                            CoreCommand::SplitColumn,
+                            CoreCommand::CombineColumns,
+                            CoreCommand::RemoveDuplicates,
+                        ] {
+                            let name = core_command_text(self.language, command).name;
+                            if ui
+                                .add_enabled(
+                                    can_transform,
+                                    egui::Button::new(name)
+                                        .shortcut_text(core_key_hint(command, alt_held)),
+                                )
+                                .clicked()
+                            {
+                                data_command = Some(command);
+                                ui.close_menu();
+                            }
+                        }
+                    });
                 });
                 ui.menu_button(self.t("menu.formulas"), |ui| {
                     let has_document = self.document.is_some();
@@ -237,6 +265,9 @@ impl RowlyApp {
         });
         if let Some(language) = language_requested {
             self.set_language(language);
+        }
+        if let Some(command) = data_command {
+            self.run_command(ctx, command);
         }
         if let Some(command) = layout_command {
             self.run_command(ctx, command);

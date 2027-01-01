@@ -191,6 +191,7 @@ impl RowlyApp {
     pub(super) fn handle_keytips(&mut self, ctx: &egui::Context) {
         if self.file_dialog.is_some()
             || self.paste_format_dialog.is_some()
+            || self.transform_panel.is_some()
             || self.view_layout.has_dialog()
         {
             self.keytips.close();
@@ -217,6 +218,12 @@ impl RowlyApp {
                 | CoreCommand::History
                 | CoreCommand::PasteFormat
                 | CoreCommand::WrapAll
+                | CoreCommand::ApplyViewOrder
+                | CoreCommand::TrimText
+                | CoreCommand::ChangeCase
+                | CoreCommand::SplitColumn
+                | CoreCommand::CombineColumns
+                | CoreCommand::RemoveDuplicates
                 | CoreCommand::Layout(_)
         ) {
             return self.run_file_command(ctx, command);
@@ -235,6 +242,14 @@ impl RowlyApp {
             Ok(CoreCommand::History) => self.history_panel_open = !self.history_panel_open,
             Ok(CoreCommand::PasteFormat) => self.request_paste_format(ctx),
             Ok(CoreCommand::WrapAll) => self.view.layout_mut().toggle_all(),
+            Ok(
+                command @ (CoreCommand::ApplyViewOrder
+                | CoreCommand::TrimText
+                | CoreCommand::ChangeCase
+                | CoreCommand::SplitColumn
+                | CoreCommand::CombineColumns
+                | CoreCommand::RemoveDuplicates),
+            ) => self.open_transform_panel(command),
             Ok(CoreCommand::Layout(command)) => self.run_layout_command(command),
             Ok(_) => {}
             Err(error) => self.set_status_raw(error.to_string()),
@@ -271,6 +286,7 @@ impl RowlyApp {
                 )
             } else {
                 let group = match label {
+                    'D' if typed == "E" => self.t("menu.edit.data"),
                     'F' => self.t("menu.file"),
                     'E' => self.t("menu.edit"),
                     'V' => self.t("menu.view"),

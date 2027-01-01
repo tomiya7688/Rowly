@@ -1,5 +1,12 @@
 # View表示・絞り込み・並べ替えの設計契約
 
+## 要約
+
+- 目的: CSV正本を変えずに表示を調整するViewの契約と、列レイアウトのGUI操作を定めます。
+- 状態: 契約は確定です。列の非表示・順序・固定・レイアウトのGUIは未実装です。
+- 最終確認日: 2027-01-01
+- 関連文書: [GUIの土台](GUI_FOUNDATIONS.md)、[Command Registry](COMMAND_REGISTRY.md)、[GUI UX](GUI_UX_DESIGN.md)、[データモデルの原則](DATA_MODEL_PRINCIPLES.md)
+
 ## 目的
 
 ViewはCSV正本を書き換えず、同じデータを目的に応じて見やすくするための層です。
@@ -129,6 +136,86 @@ Viewでは次を設定できます。
 
 固定のために行や列を複製しません。
 
+## レイアウトのGUI（#263）
+
+**要約**: 列の表示/非表示、順序、幅、固定N行/N列、resetを、`表示`メニューと列見出しの右クリックメニューから操作します。レイアウトはViewモードだけに適用し、CSVは一切変更しません。layout coreは#247、Registryは#109、KeyTipsは#113に依存します。
+
+対象外は、表示名と表示形式の編集、名前付きViewの保存操作（[名前付きView](#名前付きview)）、Viewの並びのCSVへの反映です。
+
+### 配置
+
+- `表示`メニューに「列のレイアウト」のグループを置きます。最上位メニューは増やしません。
+- 列見出しの右クリックメニューに、非表示、左へ移動、右へ移動、幅の指定、この列まで固定を置きます。対象は右クリックした列です。「列の表示」「レイアウトをリセット」も置きます。
+- 両方の入口は同じCommand IDを実行します。右クリックメニュー専用の操作は作りません。
+- Viewモード以外では、グループを無効表示にし、「レイアウトはViewモードで使います」と理由を示します。
+
+### モードと選択・コピー・貼り付け
+
+**規則: レイアウトはViewモード（`WorkspaceMode::Viewer`）だけに適用します。Edit（`TableEditor`）は生の表をそのまま表示し、レイアウトを適用しません。** Editへ切り替えてもレイアウトの設定は消えず、Viewへ戻ると再び適用します。現在EditにあるColumnLayoutの幅と折り返し（ドラッグ、ダブルクリック、`view.wrap_all`）は、Edit専用の表示状態として残します。この節のレイアウトとは共有しません。
+
+| 操作 | Viewでの動作 |
+| --- | --- |
+| 移動・範囲拡張 | 表示中の列を表示順にたどります。非表示列は飛ばします。 |
+| 選択中の列を非表示 | 右隣の表示列を選びます。右隣がなければ左隣を選びます。 |
+| 列順の変更 | 選択は同じ列を指し続けます。範囲選択は解除し、active cellだけを残します。 |
+| コピー | 表示中の列だけを表示順でコピーします。非表示列の値は含めません。 |
+| 貼り付け | 対象は表示中の列だけです。非表示列へ書き込む貼り付けは拒否し、「非表示の列には貼り付けられません。列を表示するか、Editで貼り付けてください」と表示します。部分適用はしません。 |
+| Editへ切り替え | provenanceで同じ元の行と列のセルへ移ります。 |
+
+1.0のViewはCSVへ書き込まないため（[3モードの責務](GUI_FOUNDATIONS.md#3モードの責務)）、Viewでの貼り付けは全て拒否し、理由をメッセージで示します。将来Viewに書込みを追加する場合も、非表示列への書込みは拒否します。これにより非表示のデータを上書きしません。
+
+### 固定行と固定列
+
+- 固定行は、見出し行を除くデータ行のうち、CSVの元の順で先頭N件です。Viewの上端に常に表示します。
+- 固定行はSortの対象から除きます。Filterは固定行を隠しません。Filterの条件に一致しなくても表示します。
+- 固定列は、非表示と順序を適用した後の左端N列です。列を移動して境界を越えると、固定される列が変わります。
+- Nは0以上の整数で、0は固定なしです。現在の行数や列数を超えるNは値を保持し、存在する分だけ固定します。
+- 固定部分が画面より大きい場合は、値を変えず、固定部分もスクロールできるようにして注記を出します。
+
+### 表示できない状態と休眠（dormant）
+
+- 参照する列が見つからない設定は削除せず、dormantとして保持します。列が戻れば再適用します。
+- 同じ見出しが複数あるなど、列を一意に特定できない場合も推測せずdormantにします。
+- dormantがある間は、表の上に「見つからない列の設定が N件あります」と表示します。「列の表示」dialogには、列名と「休眠中」の状態を一覧表示します。
+- dormantの項目は保存の際にも出力します。明示的な`view.layout.reset`だけが削除し、実行後のstatusに削除件数を出します。元に戻せます。
+- 保存された設定を読めない場合は、既定のレイアウトで表示し、理由を示します。元の設定は上書きしません。
+- 最後の1列を非表示にする操作と、範囲外の幅の指定は拒否し、理由をstatusに出します。幅は見出しが読める下限と画面幅の上限に収めます。
+- bare CSVではレイアウトはsession-onlyです。Projectでの保存は[永続化](#永続化)に従います。
+
+### CommandとAlt KeyTips
+
+全てのCommandの適用範囲は、Viewモードの`Workspace` focusです。dialog内の確定と取消は`Modal` focusで完了します。専用ショートカットは割り当てません。対象列は、右クリックの場合はその列、それ以外は選択中の列です。
+
+| 操作 | Command ID | Alt経路 |
+| --- | --- | --- |
+| 列を非表示 | `view.column.hide` | V → L → H |
+| 列の表示（一覧dialog） | `view.column.show` | V → L → S |
+| 全ての列を表示 | `view.column.show_all` | V → L → A |
+| 列を左へ移動 | `view.column.move_left` | V → L → B |
+| 列を右へ移動 | `view.column.move_right` | V → L → F |
+| 列幅の指定（数値dialog） | `view.column.width.set` | V → L → W |
+| 固定する行数（数値dialog） | `view.freeze.rows.set` | V → L → R |
+| 固定する列数（数値dialog） | `view.freeze.columns.set` | V → L → C |
+| レイアウトをリセット | `view.layout.reset` | V → L → X |
+| レイアウトを元に戻す | `view.layout.undo` | V → L → Z |
+
+- 「この列まで固定」は、`view.freeze.columns.set`に列数を引数で渡します。dialogは開きません。
+- `view.layout.reset`は1つのCommandで、表示、順序、幅、固定、dormant項目をまとめて既定に戻します。Filter、Sort、CSVは変えません。
+- レイアウトの各操作は1回を1単位として、`view.layout.undo`で戻せます。履歴はsession内だけで、CSVの`edit.undo`とは分けます。redoは1.0の対象外です。
+- 登録時の衝突検証で経路が重なる場合は、経路だけを調整し、IDは変えません。
+
+### 現行との差と確認
+
+現行のViewer（`show_table_preview`）は表のプレビューだけで、列の選択、コピー、Sort、Filterを持ちません。実装時は、Viewの選択、レイアウトの状態、`CommandContext`の有効条件を追加します。
+
+受け入れ確認は次のとおりです。
+
+- どの操作でもCSVの列構造と値が変わらないこと。
+- キーボードだけで全操作ができ、Alt到達性テストが通ること。
+- 非表示列がある状態のコピーと貼り付けで、非表示の値が出力も上書きもされないこと。
+- SortとFilterを適用しても固定行が上端に残ること。
+- 見つからない列の設定が、再保存後も残ること。
+
 ## 名前付きView
 
 一連のView設定を名前付きで保存できます。
@@ -186,9 +273,14 @@ view.sort.add
 view.sort.clear
 view.column.hide
 view.column.show
-view.column.move
+view.column.show_all
+view.column.move_left
+view.column.move_right
 view.column.width.set
-view.freeze.set
+view.freeze.rows.set
+view.freeze.columns.set
+view.layout.reset
+view.layout.undo
 view.profile.activate
 view.profile.save
 view.profile.delete

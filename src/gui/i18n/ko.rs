@@ -386,4 +386,98 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "프로젝트를 만들 수 없습니다: {error}",
     ),
     ("project.created", "{path}에 프로젝트를 만들었습니다"),
+    ("view.layout.group", "열 레이아웃"),
+    (
+        "view.layout.only_view",
+        "레이아웃은 보기 모드에서 사용합니다",
+    ),
+    (
+        "view.layout.dormant",
+        "찾을 수 없는 열의 설정이 {count}개 있습니다",
+    ),
+    (
+        "view.layout.freeze_too_big",
+        "고정 영역이 화면보다 커서 함께 스크롤됩니다",
+    ),
+    (
+        "view.layout.paste_refused",
+        "보기에서는 붙여넣을 수 없습니다(숨긴 열은 덮어쓰지 않음). 편집에서 붙여넣으세요",
+    ),
+    (
+        "view.layout.cannot_hide_last",
+        "마지막 열은 숨길 수 없습니다",
+    ),
+    (
+        "view.layout.ambiguous",
+        "같은 제목의 열이 여러 개여서 이 열의 레이아웃을 바꿀 수 없습니다",
+    ),
+    (
+        "view.layout.invalid_width",
+        "열 너비는 0보다 크고 10000 이하로 지정하세요",
+    ),
+    ("view.layout.invalid_number", "0 이상의 정수를 입력하세요"),
+    (
+        "view.layout.reset_done",
+        "레이아웃을 초기화했습니다(휴면 설정 {count}개 삭제)",
+    ),
+    (
+        "view.layout.nothing_undo",
+        "되돌릴 레이아웃 작업이 없습니다",
+    ),
+    ("view.layout.undone", "레이아웃을 되돌렸습니다"),
+    ("view.layout.none_hidden", "숨긴 열이 없습니다"),
+    ("view.layout.show", "표시"),
+    ("view.layout.missing", "휴면(열 없음)"),
+    ("view.layout.duplicated", "휴면(제목 중복)"),
+    ("view.layout.close", "닫기"),
+    ("view.layout.apply", "적용"),
+    ("view.layout.cancel", "취소"),
+    ("view.layout.freeze_here", "이 열까지 고정"),
+    ("command.column_hide.name", "열 숨기기"),
+    ("command.column_hide.description", "선택한 열을 숨깁니다."),
+    ("command.column_show.name", "열 표시"),
+    (
+        "command.column_show.description",
+        "숨긴 열을 선택해 표시합니다.",
+    ),
+    ("command.column_show_all.name", "모든 열 표시"),
+    (
+        "command.column_show_all.description",
+        "숨긴 열을 모두 표시합니다.",
+    ),
+    ("command.column_move_left.name", "열을 왼쪽으로 이동"),
+    (
+        "command.column_move_left.description",
+        "선택한 열을 왼쪽으로 옮깁니다.",
+    ),
+    ("command.column_move_right.name", "열을 오른쪽으로 이동"),
+    (
+        "command.column_move_right.description",
+        "선택한 열을 오른쪽으로 옮깁니다.",
+    ),
+    ("command.column_width.name", "열 너비 지정"),
+    (
+        "command.column_width.description",
+        "선택한 열의 너비를 지정합니다.",
+    ),
+    ("command.freeze_rows.name", "고정할 행 수"),
+    (
+        "command.freeze_rows.description",
+        "위쪽에 고정할 데이터 행 수를 지정합니다.",
+    ),
+    ("command.freeze_columns.name", "고정할 열 수"),
+    (
+        "command.freeze_columns.description",
+        "왼쪽에 고정할 열 수를 지정합니다.",
+    ),
+    ("command.layout_reset.name", "레이아웃 초기화"),
+    (
+        "command.layout_reset.description",
+        "표시, 순서, 너비, 고정을 기본값으로 되돌립니다.",
+    ),
+    ("command.layout_undo.name", "레이아웃 되돌리기"),
+    (
+        "command.layout_undo.description",
+        "마지막 레이아웃 작업을 취소합니다.",
+    ),
 ];

@@ -2,7 +2,10 @@ use eframe::egui::{Key, KeyboardShortcut, Modifiers};
 
 use crate::gui::{Language, tr};
 
-use super::{CommandDefinition, CommandFocus, CommandMode, CommandScope};
+use super::{
+    CommandDefinition, CommandFocus, CommandMode, CommandScope, LayoutCommand,
+    layout_command_definitions,
+};
 
 // {
 //   責務: [CoreCommand: Registryの最初のadapter接続対象となる既存GUI操作を識別する。],
@@ -21,6 +24,7 @@ pub enum CoreCommand {
     PasteFormat,
     WrapAll,
     NewProject,
+    Layout(LayoutCommand),
 }
 
 impl CoreCommand {
@@ -43,15 +47,16 @@ impl CoreCommand {
             Self::PasteFormat => "edit.paste_format",
             Self::WrapAll => "view.wrap_all",
             Self::NewProject => "project.new",
+            Self::Layout(command) => command.id(),
         }
     }
 }
 
 // {
-//   責務: [core_command_definitions: NewCsv/Open/Save/SaveAs/SaveCopy/Undo/Redo/History/PasteFormat/WrapAll/NewProjectの共通metadataを作る。],
+//   責務: [core_command_definitions: NewCsv/Open/Save/SaveAs/SaveCopy/Undo/Redo/History/PasteFormat/WrapAll/NewProjectと列レイアウト操作の共通metadataを作る。],
 //   処理: [scope・動的enabled条件・shortcut・Alt階層を各操作へ設定する。],
 //   引数: [],
-//   戻り値: [Vec<CommandDefinition<CoreCommand>>: Registryへ登録する11定義。],
+//   戻り値: [Vec<CommandDefinition<CoreCommand>>: Registryへ登録する全定義。],
 //   補足: [実GUIへ接続する前の契約。text widgetのUndo/RedoはCSV履歴へ渡さない。]
 // }
 pub fn core_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
@@ -213,6 +218,9 @@ pub fn core_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
             action: CoreCommand::NewProject,
         },
     ]
+    .into_iter()
+    .chain(layout_command_definitions())
+    .collect()
 }
 
 // {
@@ -291,6 +299,7 @@ pub fn core_command_text(language: Language, command: CoreCommand) -> CoreComman
             "command.new_project.description",
             "command.category.file",
         ),
+        CoreCommand::Layout(command) => command.text_keys(),
     };
     CoreCommandText {
         name: tr(language, name),

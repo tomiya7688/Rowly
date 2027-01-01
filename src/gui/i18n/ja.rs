@@ -389,4 +389,101 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Projectを作成できません: {error}",
     ),
     ("project.created", "{path} にProjectを作成しました"),
+    ("view.layout.group", "列のレイアウト"),
+    ("view.layout.only_view", "レイアウトはViewモードで使います"),
+    (
+        "view.layout.dormant",
+        "見つからない列の設定が {count}件あります",
+    ),
+    (
+        "view.layout.freeze_too_big",
+        "固定部分が画面より大きいため、固定部分もスクロールします",
+    ),
+    (
+        "view.layout.paste_refused",
+        "Viewでは貼り付けできません（非表示の列には貼り付けられません）。Editで貼り付けてください",
+    ),
+    (
+        "view.layout.cannot_hide_last",
+        "最後の1列は非表示にできません",
+    ),
+    (
+        "view.layout.ambiguous",
+        "同じ見出しが複数あるため、この列のレイアウトは変更できません",
+    ),
+    (
+        "view.layout.invalid_width",
+        "列幅は0より大きく10000以下で指定してください",
+    ),
+    (
+        "view.layout.invalid_number",
+        "0以上の整数を入力してください",
+    ),
+    (
+        "view.layout.reset_done",
+        "レイアウトをリセットしました（休眠中の設定 {count}件を削除）",
+    ),
+    (
+        "view.layout.nothing_undo",
+        "元に戻すレイアウト操作はありません",
+    ),
+    ("view.layout.undone", "レイアウトを元に戻しました"),
+    ("view.layout.none_hidden", "非表示の列はありません"),
+    ("view.layout.show", "表示"),
+    ("view.layout.missing", "休眠中（列がありません）"),
+    ("view.layout.duplicated", "休眠中（見出しが重複）"),
+    ("view.layout.close", "閉じる"),
+    ("view.layout.apply", "適用"),
+    ("view.layout.cancel", "キャンセル"),
+    ("view.layout.freeze_here", "この列まで固定"),
+    ("command.column_hide.name", "列を非表示"),
+    (
+        "command.column_hide.description",
+        "選んだ列を非表示にします。",
+    ),
+    ("command.column_show.name", "列の表示"),
+    (
+        "command.column_show.description",
+        "非表示の列を選んで表示します。",
+    ),
+    ("command.column_show_all.name", "全ての列を表示"),
+    (
+        "command.column_show_all.description",
+        "非表示の列を全て表示します。",
+    ),
+    ("command.column_move_left.name", "列を左へ移動"),
+    (
+        "command.column_move_left.description",
+        "選んだ列を左へ移動します。",
+    ),
+    ("command.column_move_right.name", "列を右へ移動"),
+    (
+        "command.column_move_right.description",
+        "選んだ列を右へ移動します。",
+    ),
+    ("command.column_width.name", "列幅の指定"),
+    (
+        "command.column_width.description",
+        "選んだ列の幅を指定します。",
+    ),
+    ("command.freeze_rows.name", "固定する行数"),
+    (
+        "command.freeze_rows.description",
+        "上端に固定するデータ行数を指定します。",
+    ),
+    ("command.freeze_columns.name", "固定する列数"),
+    (
+        "command.freeze_columns.description",
+        "左端に固定する列数を指定します。",
+    ),
+    ("command.layout_reset.name", "レイアウトをリセット"),
+    (
+        "command.layout_reset.description",
+        "列の表示・順序・幅・固定を既定に戻します。",
+    ),
+    ("command.layout_undo.name", "レイアウトを元に戻す"),
+    (
+        "command.layout_undo.description",
+        "直前のレイアウト操作を取り消します。",
+    ),
 ];

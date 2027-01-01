@@ -431,4 +431,101 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Не удалось создать проект: {error}",
     ),
     ("project.created", "Проект создан: {path}"),
+    ("view.layout.group", "Макет столбцов"),
+    ("view.layout.only_view", "Макет доступен в режиме просмотра"),
+    (
+        "view.layout.dormant",
+        "Настроек для ненайденных столбцов: {count}",
+    ),
+    (
+        "view.layout.freeze_too_big",
+        "Закреплённая область больше окна и тоже прокручивается",
+    ),
+    (
+        "view.layout.paste_refused",
+        "Вставка в режиме просмотра невозможна (скрытые столбцы не перезаписываются). Вставьте в режиме правки",
+    ),
+    (
+        "view.layout.cannot_hide_last",
+        "Нельзя скрыть последний столбец",
+    ),
+    (
+        "view.layout.ambiguous",
+        "Несколько столбцов имеют этот заголовок, макет изменить нельзя",
+    ),
+    (
+        "view.layout.invalid_width",
+        "Укажите ширину больше 0 и не более 10000",
+    ),
+    ("view.layout.invalid_number", "Введите целое число от 0"),
+    (
+        "view.layout.reset_done",
+        "Макет сброшен (удалено неактивных настроек: {count})",
+    ),
+    (
+        "view.layout.nothing_undo",
+        "Нет изменений макета для отмены",
+    ),
+    ("view.layout.undone", "Изменение макета отменено"),
+    ("view.layout.none_hidden", "Скрытых столбцов нет"),
+    ("view.layout.show", "Показать"),
+    ("view.layout.missing", "Неактивно (не найден)"),
+    ("view.layout.duplicated", "Неактивно (повтор заголовка)"),
+    ("view.layout.close", "Закрыть"),
+    ("view.layout.apply", "Применить"),
+    ("view.layout.cancel", "Отмена"),
+    ("view.layout.freeze_here", "Закрепить до этого столбца"),
+    ("command.column_hide.name", "Скрыть столбец"),
+    (
+        "command.column_hide.description",
+        "Скрывает выбранный столбец.",
+    ),
+    ("command.column_show.name", "Показать столбцы"),
+    (
+        "command.column_show.description",
+        "Выбор скрытых столбцов для показа.",
+    ),
+    ("command.column_show_all.name", "Показать все столбцы"),
+    (
+        "command.column_show_all.description",
+        "Показывает все скрытые столбцы.",
+    ),
+    ("command.column_move_left.name", "Переместить столбец влево"),
+    (
+        "command.column_move_left.description",
+        "Сдвигает выбранный столбец влево.",
+    ),
+    (
+        "command.column_move_right.name",
+        "Переместить столбец вправо",
+    ),
+    (
+        "command.column_move_right.description",
+        "Сдвигает выбранный столбец вправо.",
+    ),
+    ("command.column_width.name", "Задать ширину столбца"),
+    (
+        "command.column_width.description",
+        "Задаёт ширину выбранного столбца.",
+    ),
+    ("command.freeze_rows.name", "Закрепить строки"),
+    (
+        "command.freeze_rows.description",
+        "Задаёт число строк данных, закреплённых сверху.",
+    ),
+    ("command.freeze_columns.name", "Закрепить столбцы"),
+    (
+        "command.freeze_columns.description",
+        "Задаёт число столбцов, закреплённых слева.",
+    ),
+    ("command.layout_reset.name", "Сбросить макет"),
+    (
+        "command.layout_reset.description",
+        "Восстанавливает видимость, порядок, ширину и закрепление.",
+    ),
+    ("command.layout_undo.name", "Отменить изменение макета"),
+    (
+        "command.layout_undo.description",
+        "Отменяет последнее изменение макета.",
+    ),
 ];

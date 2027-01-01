@@ -35,8 +35,17 @@ fn editable_context() -> CommandContext {
 fn ids_and_all_shortcut_aliases_use_the_same_action() -> Result<(), Box<dyn Error>> {
     let registry = CommandRegistry::new(core_command_definitions())?;
     let context = editable_context();
-    assert_eq!(registry.commands().len(), 11);
+    assert_eq!(registry.commands().len(), 21);
     for definition in registry.commands() {
+        // 列レイアウトの操作はViewerだけで有効
+        let context = if definition.scope.modes == [CommandMode::Viewer] {
+            CommandContext {
+                mode: CommandMode::Viewer,
+                ..context
+            }
+        } else {
+            context
+        };
         assert_eq!(definition.id, definition.action.id());
         let mut calls = 0;
         let by_id = registry.dispatch(definition.id, &context, |action| {

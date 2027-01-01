@@ -1,6 +1,6 @@
 use eframe::egui;
 
-use crate::gui_commands::{CoreCommand, core_key_hint};
+use crate::gui_commands::{CoreCommand, LayoutCommand, core_command_text, core_key_hint};
 use crate::project::SourceKind;
 
 use super::{
@@ -20,6 +20,7 @@ impl RowlyApp {
         // Alt押下中とKeyTips mode中だけAlt KeyTipsを表示する（入力イベントで再描画される）
         let alt_held = ctx.input(|i| i.modifiers.alt) || self.keytips.is_active();
         let mut file_command = None;
+        let mut layout_command = None;
         let mut calculation_apply_requested = false;
         let mut calculation_recalculate_requested = false;
         let mut calculation_remove_requested = false;
@@ -162,6 +163,28 @@ impl RowlyApp {
                         self.view.layout_mut().toggle_all();
                         ui.close_menu();
                     }
+                    // 列のレイアウト（Registryのview.*と同じ操作。Viewモードだけで使える）
+                    ui.menu_button(self.t("view.layout.group"), |ui| {
+                        let usable = self.mode == WorkspaceMode::Viewer && self.document.is_some();
+                        if self.mode != WorkspaceMode::Viewer {
+                            ui.label(self.t("view.layout.only_view"));
+                        }
+                        for command in LayoutCommand::ALL {
+                            let core = CoreCommand::Layout(command);
+                            let name = core_command_text(self.language, core).name;
+                            if ui
+                                .add_enabled(
+                                    usable,
+                                    egui::Button::new(name)
+                                        .shortcut_text(core_key_hint(core, alt_held)),
+                                )
+                                .clicked()
+                            {
+                                layout_command = Some(core);
+                                ui.close_menu();
+                            }
+                        }
+                    });
                     // ビューアー表示への切り替え（上部の切り替えは表・テキストの2つだけにしたため、ここから開く）
                     if ui
                         .selectable_label(
@@ -214,6 +237,9 @@ impl RowlyApp {
         });
         if let Some(language) = language_requested {
             self.set_language(language);
+        }
+        if let Some(command) = layout_command {
+            self.run_command(ctx, command);
         }
         if let Some(command) = file_command {
             self.run_file_command(ctx, command);

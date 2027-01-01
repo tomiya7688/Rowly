@@ -321,4 +321,17 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ),
     ("error.new_failed", "無法建立 CSV：{error}"),
     ("status.unassigned", "尚未指定檔案"),
+    ("menu.file.new_project", "新增專案…"),
+    ("command.new_project.name", "新增專案"),
+    (
+        "command.new_project.description",
+        "在所選位置依指定名稱建立新的專案資料夾。",
+    ),
+    ("file_dialog.new_project.title", "新增專案"),
+    ("file_dialog.new_project.parent", "目標資料夾"),
+    ("file_dialog.new_project.name", "專案名稱"),
+    ("file_dialog.new_project.add_current", "加入目前的 CSV"),
+    ("file_dialog.new_project.preview", "將建立："),
+    ("error.new_project_failed", "無法建立專案：{error}"),
+    ("project.created", "已在 {path} 建立專案"),
 ];

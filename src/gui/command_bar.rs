@@ -35,6 +35,7 @@ impl RowlyApp {
                     let can_save = self.document.is_some() && !self.code_buffer_dirty;
                     for (command, key, enabled) in [
                         (CoreCommand::NewCsv, "menu.file.new_csv", true),
+                        (CoreCommand::NewProject, "menu.file.new_project", true),
                         (CoreCommand::Open, "menu.file.open", true),
                         (CoreCommand::Save, "menu.file.save", can_save),
                         (CoreCommand::SaveAs, "menu.file.save_as", can_save),

@@ -369,4 +369,20 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ),
     ("error.new_failed", "CSV를 만들 수 없습니다: {error}"),
     ("status.unassigned", "파일 미지정"),
+    ("menu.file.new_project", "새 프로젝트…"),
+    ("command.new_project.name", "새 프로젝트"),
+    (
+        "command.new_project.description",
+        "선택한 위치와 이름으로 새 프로젝트 폴더를 만듭니다.",
+    ),
+    ("file_dialog.new_project.title", "새 프로젝트"),
+    ("file_dialog.new_project.parent", "만들 위치"),
+    ("file_dialog.new_project.name", "프로젝트 이름"),
+    ("file_dialog.new_project.add_current", "현재 CSV 추가"),
+    ("file_dialog.new_project.preview", "생성 항목:"),
+    (
+        "error.new_project_failed",
+        "프로젝트를 만들 수 없습니다: {error}",
+    ),
+    ("project.created", "{path}에 프로젝트를 만들었습니다"),
 ];

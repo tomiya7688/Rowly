@@ -217,7 +217,7 @@ text widgetへfocusしている間のUndo/Redoは、CSV履歴commandへrequest�
 
 ## 最初の基本定義
 
-`core_command_definitions()` は、以下のfile・Undo・Redoの定義と、履歴・貼り付け・折り返しの定義を返します。Ctrl表記はWindows/Linuxのprimary modifierです。macOSではeguiの論理CommandによりCmdへ対応します。これはmodifier照合の契約であり、macOS GUIの実操作確認ではありません。
+`core_command_definitions()` は、以下のfile・New Project・Undo・Redoの定義と、履歴・貼り付け・折り返しの定義を返します。Ctrl表記はWindows/Linuxのprimary modifierです。macOSではeguiの論理CommandによりCmdへ対応します。これはmodifier照合の契約であり、macOS GUIの実操作確認ではありません。
 
 | ID | 専用ショートカット | Alt経路登録情報 | 有効条件 |
 | --- | --- | --- | --- |
@@ -226,6 +226,7 @@ text widgetへfocusしている間のUndo/Redoは、CSV履歴commandへrequest�
 | `file.new_csv` | Ctrl+N | F → N | dialog外。 |
 | `file.save_as` | Ctrl+Shift+S | F → A | dialog外、CSVあり、未適用CSV textなし。 |
 | `file.save_copy` | なし | F → C | dialog外、CSVあり、未適用CSV textなし。 |
+| `project.new` | Ctrl+Shift+N | F → P | dialog外。 |
 | `edit.undo` | Ctrl+Z | E → U | Table EditorまたはViewerの通常focus、CSVあり、Undo可能。 |
 | `edit.redo` | Ctrl+Y / Ctrl+Shift+Z | E → R | Table EditorまたはViewerの通常focus、CSVあり、Redo可能。 |
 

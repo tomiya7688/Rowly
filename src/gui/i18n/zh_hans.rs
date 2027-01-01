@@ -315,4 +315,17 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ),
     ("error.new_failed", "无法创建 CSV：{error}"),
     ("status.unassigned", "尚未指定文件"),
+    ("menu.file.new_project", "新建项目…"),
+    ("command.new_project.name", "新建项目"),
+    (
+        "command.new_project.description",
+        "在所选位置按指定名称创建新的项目文件夹。",
+    ),
+    ("file_dialog.new_project.title", "新建项目"),
+    ("file_dialog.new_project.parent", "目标文件夹"),
+    ("file_dialog.new_project.name", "项目名称"),
+    ("file_dialog.new_project.add_current", "添加当前 CSV"),
+    ("file_dialog.new_project.preview", "将创建："),
+    ("error.new_project_failed", "无法创建项目：{error}"),
+    ("project.created", "已在 {path} 创建项目"),
 ];

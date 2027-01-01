@@ -289,6 +289,14 @@ Replace Allはscope全体で1操作です。
 - 対象は source全体、選択範囲、物理行の一覧（表示行は呼び出し側が解決）、1cellで、列の限定とheaderの指定ができます。
 - 一致は完全・部分・前方・後方と大文字小文字の区別です。Replace Oneは指定cell内の一致を置き換えます。
 - header変更の有無は `ReplacePlan::changes_header` で返します。通知の接続は未実装です。
-- 未実装: logical table全体（複数source。#243 待ち）、正規表現、Viewの変更検知、検索core（#257）との統合。
+- 未実装: logical table全体（複数source。#243 待ち）、正規表現、Viewの変更検知。
+
+検索core（#257）は `src/process/search.rs` にあります。照合は置換と同じ関数を使います。
+
+- 単一source（`CsvDocument::search`。全体・選択範囲・表示行）と論理table（`LogicalTable::search`）を読み取り専用で検索します。列の限定ができます。
+- 照合するのはRawだけです。Derived / Displayed / 正規表現の指定はエラーにし、Rawや文字列照合へ読み替えません。
+- `SearchResult` はsource、物理 `CellRef`（0行目はheader）、一致byte範囲、View位置を持ちます。raw値は複製せず、`CellRef` から引きます。
+- 順序は行（View指定ではView順、他はcanonical順）、列、cell内の出現順です。next / previousは端で折り返しません。
+- 状態は `SearchStamp`（documentのStateStampと、呼び出し側が渡すWorkspaceRevision）で比較し、変わった結果のnext / previousは拒否します。論理tableはWorkspaceRevisionだけで判定します。
 
 この日本語版を検索・置換の正本とします。

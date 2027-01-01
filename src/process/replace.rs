@@ -1,5 +1,5 @@
 //! 単一 source の置換対象を事前に確定する。確定は`transform_plan`の共通経路で行う。
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, ops::Range};
 
 use super::{CellRange, CellRef, CsvDocument, DocumentError, PlannedChange};
 
@@ -190,38 +190,62 @@ impl CsvDocument {
 
 /* {
   "責務": {"replaced": "1つのcell値へ置換条件を適用する"},
-  "処理": ["一致方式ごとに一致範囲を探し、一致部分だけを置き換える"],
+  "処理": ["共通の照合で一致範囲を探し、一致部分だけを置き換える"],
   "引数": {"request": "置換条件", "value": "raw値"},
   "戻り値": {"after": "一致があれば置換後の値、無ければNone"}
 } */
 fn replaced(request: &ReplaceRequest, value: &str) -> Option<String> {
-    let find = request.find.as_str();
-    let matched = |tail: &str| match_len(tail, find, request.case_sensitive);
-    let replacement = request.replacement.as_str();
-    match request.mode {
-        MatchMode::Exact => (matched(value) == Some(value.len())).then(|| replacement.to_owned()),
-        MatchMode::Prefix => matched(value).map(|len| format!("{replacement}{}", &value[len..])),
+    let spans = match_spans(value, &request.find, request.mode, request.case_sensitive);
+    if spans.is_empty() {
+        return None;
+    }
+    let mut result = String::new();
+    let mut copied = 0;
+    for span in spans {
+        result.push_str(&value[copied..span.start]);
+        result.push_str(&request.replacement);
+        copied = span.end;
+    }
+    result.push_str(&value[copied..]);
+    Some(result)
+}
+
+/* {
+  "責務": {"match_spans": "置換と検索で共通の照合。raw値内の一致範囲を返す"},
+  "処理": ["一致方式ごとに一致範囲を探す。部分一致は重ならない全出現"],
+  "引数": {"value": "raw値", "find": "検索文字列。Exact以外では空にしない", "mode": "一致方式", "case_sensitive": "大文字小文字の区別"},
+  "戻り値": {"spans": "先頭からの順の一致byte範囲"}
+} */
+pub(super) fn match_spans(
+    value: &str,
+    find: &str,
+    mode: MatchMode,
+    case_sensitive: bool,
+) -> Vec<Range<usize>> {
+    let matched = |tail: &str| match_len(tail, find, case_sensitive);
+    match mode {
+        MatchMode::Exact => (matched(value) == Some(value.len()))
+            .then_some(0..value.len())
+            .into_iter()
+            .collect(),
+        MatchMode::Prefix => matched(value).map(|len| 0..len).into_iter().collect(),
         MatchMode::Suffix => value
             .char_indices()
             .find(|&(start, _)| matched(&value[start..]) == Some(value.len() - start))
-            .map(|(start, _)| format!("{}{replacement}", &value[..start])),
+            .map(|(start, _)| start..value.len())
+            .into_iter()
+            .collect(),
         MatchMode::Contains => {
-            let mut result = String::new();
-            let mut copied = 0;
-            let mut found = false;
+            let mut spans: Vec<Range<usize>> = Vec::new();
             for (start, _) in value.char_indices() {
-                if start < copied {
+                if spans.last().is_some_and(|last| start < last.end) {
                     continue;
                 }
                 if let Some(len) = matched(&value[start..]) {
-                    result.push_str(&value[copied..start]);
-                    result.push_str(replacement);
-                    copied = start + len;
-                    found = true;
+                    spans.push(start..start + len);
                 }
             }
-            result.push_str(&value[copied..]);
-            found.then_some(result)
+            spans
         }
     }
 }

@@ -479,7 +479,13 @@ mod tests {
             let text = std::fs::read_to_string(&file).expect("read");
             for piece in text.split('"').skip(1).step_by(2) {
                 let is_key = [
-                    "menu.", "toolbar.", "history.", "filter.", "status.", "view.",
+                    "menu.",
+                    "toolbar.",
+                    "history.",
+                    "filter.",
+                    "status.",
+                    "view.",
+                    "transform.",
                 ]
                 .iter()
                 .any(|prefix| piece.starts_with(prefix))

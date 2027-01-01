@@ -46,13 +46,36 @@ enum Payload {
     Replace(ReplacePlan),
 }
 
-/// 確定前に表示できる変更件数と構造変更の概要。
+/// previewに含めるsampleの最大件数。
+pub const PREVIEW_SAMPLE_LIMIT: usize = 20;
+
+/* {
+  "責務": {"TransformSample": "previewに表示する変更前後の1件"},
+  "フィールド": {"row": "計画時の行番号（0始まり）", "column": "cell単位の操作の列番号", "before": "変更前の値の一覧", "after": "変更後の値の一覧", "new_row": "並べ替え後の行番号（View順の反映だけ）", "kept_row": "同じkeyで残る行番号（重複除去だけ）"}
+} */
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TransformSample {
+    pub row: usize,
+    pub column: Option<usize>,
+    pub before: Vec<String>,
+    pub after: Vec<String>,
+    pub new_row: Option<usize>,
+    pub kept_row: Option<usize>,
+}
+
+/* {
+  "責務": {"TransformPreview": "確定前に表示できる変更件数とsample"},
+  "フィールド": {"changed_cells": "変更cell数（並べ替えでは0）", "moved_rows": "移動する行数", "removed_rows": "削除行数", "added_columns": "追加列数", "removed_columns": "削除列数", "samples": "先頭から最大PREVIEW_SAMPLE_LIMIT件のsample", "sample_total": "sampleの対象の全件数"}
+} */
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TransformPreview {
     pub changed_cells: usize,
+    pub moved_rows: usize,
     pub removed_rows: usize,
     pub added_columns: usize,
     pub removed_columns: usize,
+    pub samples: Vec<TransformSample>,
+    pub sample_total: usize,
 }
 
 /* {
@@ -202,7 +225,7 @@ impl CsvDocument {
         let payload = match &operation {
             TransformOperation::Sort(keys) => {
                 let plan = self.plan_sort_rows(keys)?;
-                preview.changed_cells = plan.moved_count().saturating_mul(self.column_count());
+                preview.moved_rows = plan.moved_count();
                 Payload::Sort(plan)
             }
             TransformOperation::Text(target, transform) => {
@@ -245,6 +268,7 @@ impl CsvDocument {
                 Payload::Replace(plan)
             }
         };
+        self.fill_samples(&operation, &payload, &mut preview);
         let structure_changes = structure_changes_of(&payload);
         let validation = match self.scratch_copy().apply_payload(payload.request()) {
             Ok(_) => TransformValidation {
@@ -269,6 +293,105 @@ impl CsvDocument {
             validation,
             structure_changes,
         })
+    }
+
+    /* {
+      "責務": {"fill_samples": "計画と同じdocumentからpreviewのsampleと全件数を作る"},
+      "処理": ["操作別のpayloadから変更前後を先頭PREVIEW_SAMPLE_LIMIT件まで取り出す", "対象の全件数を数える", "置換はreplace_planで参照できるためsampleを作らない"],
+      "引数": {"operation": "操作の入力", "payload": "操作別の計画", "preview": "書き込み先"},
+      "戻り値": []
+    } */
+    fn fill_samples(
+        &self,
+        operation: &TransformOperation,
+        payload: &Payload,
+        preview: &mut TransformPreview,
+    ) {
+        let value = |row: usize, column: usize| self.cell(row, column).unwrap_or("").to_owned();
+        match payload {
+            Payload::Sort(plan) => {
+                let keys = match operation {
+                    TransformOperation::Sort(keys) => keys.as_slice(),
+                    _ => &[],
+                };
+                // 新しい位置はデータ行の先頭（1行目）から数える
+                let moved = || {
+                    plan.order()
+                        .iter()
+                        .enumerate()
+                        .filter(|(position, row)| **row != position + 1)
+                };
+                preview.sample_total = moved().count();
+                preview.samples = moved()
+                    .take(PREVIEW_SAMPLE_LIMIT)
+                    .map(|(position, &row)| TransformSample {
+                        row,
+                        before: keys.iter().map(|key| value(row, key.column)).collect(),
+                        new_row: Some(position + 1),
+                        ..TransformSample::default()
+                    })
+                    .collect();
+            }
+            Payload::Text(plan) => {
+                preview.sample_total = plan.changes().len();
+                preview.samples = plan
+                    .changes()
+                    .iter()
+                    .take(PREVIEW_SAMPLE_LIMIT)
+                    .map(|change| TransformSample {
+                        row: change.reference.row(),
+                        column: Some(change.reference.column()),
+                        before: vec![change.before.clone()],
+                        after: vec![change.after.clone()],
+                        ..TransformSample::default()
+                    })
+                    .collect();
+            }
+            Payload::RemoveDuplicates(plan) => {
+                preview.sample_total = plan.removed().len();
+                preview.samples = plan
+                    .removed()
+                    .iter()
+                    .take(PREVIEW_SAMPLE_LIMIT)
+                    .map(|entry| TransformSample {
+                        row: entry.row,
+                        before: entry.cells.clone(),
+                        kept_row: Some(entry.kept_row),
+                        ..TransformSample::default()
+                    })
+                    .collect();
+            }
+            Payload::Split(plan) => {
+                preview.sample_total = plan.pieces.len();
+                preview.samples = plan
+                    .pieces
+                    .iter()
+                    .take(PREVIEW_SAMPLE_LIMIT)
+                    .map(|(row, pieces)| TransformSample {
+                        row: *row,
+                        column: Some(plan.column),
+                        before: vec![value(*row, plan.column)],
+                        after: pieces.clone(),
+                        ..TransformSample::default()
+                    })
+                    .collect();
+            }
+            Payload::Combine(plan) => {
+                preview.sample_total = plan.values.len();
+                preview.samples = plan
+                    .values
+                    .iter()
+                    .take(PREVIEW_SAMPLE_LIMIT)
+                    .map(|(row, joined)| TransformSample {
+                        row: *row,
+                        before: plan.columns.iter().map(|c| value(*row, *c)).collect(),
+                        after: vec![joined.clone()],
+                        ..TransformSample::default()
+                    })
+                    .collect();
+            }
+            Payload::Replace(_) => {}
+        }
     }
 
     /* {
@@ -556,6 +679,107 @@ mod tests {
             ))
             .unwrap();
         assert!(text.structure_changes().is_empty());
+    }
+
+    /* {
+      "責務": {"samples_match_committed_result": "件数とsampleが確定後の内容と一致することを確かめる"},
+      "処理": ["操作ごとに計画し、確定後のcellとsampleを照合する"],
+      "引数": {},
+      "戻り値": []
+    } */
+    #[test]
+    fn samples_match_committed_result() {
+        use super::super::sort_rows::{SortDirection, SortKind};
+        let table = || {
+            CsvDocument::new_unassigned(vec![
+                vec!["name".into(), "other".into()],
+                vec!["b c".into(), "1".into()],
+                vec!["a d".into(), "2".into()],
+                vec!["a d".into(), "3".into()],
+            ])
+        };
+
+        let mut doc = table();
+        let plan = doc
+            .plan_transform(TransformOperation::Sort(vec![SortKey {
+                column: 0,
+                direction: SortDirection::Ascending,
+                kind: SortKind::Raw,
+            }]))
+            .unwrap();
+        let preview = plan.preview().clone();
+        assert_eq!((preview.moved_rows, preview.changed_cells), (3, 0));
+        assert_eq!(preview.sample_total, 3);
+        doc.commit_transform(&plan).unwrap();
+        for sample in &preview.samples {
+            assert_eq!(
+                doc.cell(sample.new_row.unwrap(), 0),
+                Some(sample.before[0].as_str())
+            );
+        }
+
+        let mut doc = table();
+        let plan = doc
+            .plan_transform(TransformOperation::Split {
+                column: 0,
+                delimiter: " ".into(),
+                headers: vec!["x".into(), "y".into()],
+                keep_source: true,
+            })
+            .unwrap();
+        doc.commit_transform(&plan).unwrap();
+        for sample in &plan.preview().samples {
+            assert_eq!(doc.cell(sample.row, 1), Some(sample.after[0].as_str()));
+            assert_eq!(doc.cell(sample.row, 2), Some(sample.after[1].as_str()));
+        }
+        assert_eq!(plan.preview().sample_total, 3);
+
+        let mut doc = table();
+        let plan = doc
+            .plan_transform(TransformOperation::Combine {
+                columns: vec![1, 0],
+                separator: "-".into(),
+                header: "z".into(),
+                keep_sources: true,
+            })
+            .unwrap();
+        doc.commit_transform(&plan).unwrap();
+        let first = &plan.preview().samples[0];
+        assert_eq!(first.before, ["1", "b c"]);
+        assert_eq!(doc.cell(first.row, 2), Some(first.after[0].as_str()));
+
+        let doc = table();
+        let plan = doc
+            .plan_transform(TransformOperation::RemoveDuplicates(
+                vec![0],
+                KeepPolicy::First,
+            ))
+            .unwrap();
+        assert_eq!(plan.preview().removed_rows, 1);
+        assert_eq!(plan.preview().samples[0].row, 3);
+        assert_eq!(plan.preview().samples[0].kept_row, Some(2));
+        assert_eq!(plan.preview().samples[0].before, ["a d", "3"]);
+    }
+
+    /* {
+      "責務": {"samples_are_limited_but_totals_are_not": "sampleは20件までで全件数は保たれる"},
+      "処理": ["30行を変換する計画を作って件数を確かめる"],
+      "引数": {},
+      "戻り値": []
+    } */
+    #[test]
+    fn samples_are_limited_but_totals_are_not() {
+        let mut rows = vec![vec!["name".to_owned()]];
+        rows.extend((0..30).map(|_| vec![" a ".to_owned()]));
+        let doc = CsvDocument::new_unassigned(rows);
+        let plan = doc
+            .plan_transform(TransformOperation::Text(
+                TransformTarget::Column(0),
+                TextTransform::Trim(TrimMode::Both),
+            ))
+            .unwrap();
+        assert_eq!(plan.preview().samples.len(), PREVIEW_SAMPLE_LIMIT);
+        assert_eq!(plan.preview().sample_total, 30);
     }
 
     #[test]

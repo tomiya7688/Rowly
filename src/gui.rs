@@ -44,6 +44,8 @@ mod table_editor;
 mod table_style;
 #[path = "gui/theme.rs"]
 mod theme;
+#[path = "gui/transform_panel.rs"]
+mod transform_panel;
 #[path = "gui/view_order.rs"]
 mod view_order;
 pub use fonts::install_japanese_font;
@@ -235,7 +237,7 @@ impl StatusMessage {
 
 // {
 //   責務: [RowlyApp: CSV documentとGUI各画面の状態を保持し、ユーザー操作をprocess APIへ仲介する。]
-//   フィールド: [mode/help_return_mode: 現在画面とhelpからの復帰先。 path_input/reference_input: pathとcell address入力。 code_buffer/code_buffer_dirty: CSV text編集値と未適用状態。 document/file_watcher: 開いたCSVと外部変更監視。 status/zoom: 表示messageと拡大率。 selection/selection_anchor: 選択cellと範囲起点。 editing/edit_value: inline edit状態と入力text。 validation_candidates_open/validation_candidate_index: 入力候補popup状態。 help: help viewer。 view: 表示だけの並べ替え状態と表示行から文書行への対応表。 history_panel_open: 操作履歴パネルの開閉。 keytips: Alt KeyTipsの入力途中の状態。 paste_format_dialog/paste_format_waiting: 形式を選んで貼り付ける確認画面と、貼り付けイベント待ちの印。 file_dialog: 新規作成・別名保存・コピー保存・破棄確認の画面状態。 language: 画面の表示言語。]
+//   フィールド: [mode/help_return_mode: 現在画面とhelpからの復帰先。 path_input/reference_input: pathとcell address入力。 code_buffer/code_buffer_dirty: CSV text編集値と未適用状態。 document/file_watcher: 開いたCSVと外部変更監視。 status/zoom: 表示messageと拡大率。 selection/selection_anchor: 選択cellと範囲起点。 editing/edit_value: inline edit状態と入力text。 validation_candidates_open/validation_candidate_index: 入力候補popup状態。 help: help viewer。 view: 表示だけの並べ替え状態と表示行から文書行への対応表。 history_panel_open: 操作履歴パネルの開閉。 keytips: Alt KeyTipsの入力途中の状態。 paste_format_dialog/paste_format_waiting: 形式を選んで貼り付ける確認画面と、貼り付けイベント待ちの印。 file_dialog: 新規作成・別名保存・コピー保存・破棄確認の画面状態。 transform_panel: データ整形のpreviewパネルの状態。 language: 画面の表示言語。]
 // }
 pub struct RowlyApp {
     mode: WorkspaceMode,
@@ -269,6 +271,7 @@ pub struct RowlyApp {
     paste_format_dialog: Option<paste_format::PasteFormatDialog>,
     paste_format_waiting: bool,
     file_dialog: Option<file_actions::FileDialog>,
+    transform_panel: Option<transform_panel::TransformPanel>,
     language: Language,
 }
 
@@ -313,6 +316,7 @@ impl Default for RowlyApp {
             paste_format_dialog: None,
             paste_format_waiting: false,
             file_dialog: None,
+            transform_panel: None,
             language,
         }
     }
@@ -590,6 +594,7 @@ impl eframe::App for RowlyApp {
         self.show_history_panel(ctx);
         self.show_paste_format_dialog(ctx);
         self.show_file_dialog(ctx);
+        self.show_transform_panel(ctx);
         self.show_workspace(ctx);
         self.show_keytips(ctx);
     }

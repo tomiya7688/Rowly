@@ -189,7 +189,10 @@ impl RowlyApp {
     //   "副作用": { "input": "取り込んだeventを削除する", "session": "確定した操作を実行する" }
     // }
     pub(super) fn handle_keytips(&mut self, ctx: &egui::Context) {
-        if self.file_dialog.is_some() || self.paste_format_dialog.is_some() {
+        if self.file_dialog.is_some()
+            || self.paste_format_dialog.is_some()
+            || self.transform_panel.is_some()
+        {
             self.keytips.close();
             return;
         }
@@ -214,6 +217,12 @@ impl RowlyApp {
                 | CoreCommand::History
                 | CoreCommand::PasteFormat
                 | CoreCommand::WrapAll
+                | CoreCommand::ApplyViewOrder
+                | CoreCommand::TrimText
+                | CoreCommand::ChangeCase
+                | CoreCommand::SplitColumn
+                | CoreCommand::CombineColumns
+                | CoreCommand::RemoveDuplicates
         ) {
             return self.run_file_command(ctx, command);
         }
@@ -227,6 +236,14 @@ impl RowlyApp {
             Ok(CoreCommand::History) => self.history_panel_open = !self.history_panel_open,
             Ok(CoreCommand::PasteFormat) => self.request_paste_format(ctx),
             Ok(CoreCommand::WrapAll) => self.view.layout_mut().toggle_all(),
+            Ok(
+                command @ (CoreCommand::ApplyViewOrder
+                | CoreCommand::TrimText
+                | CoreCommand::ChangeCase
+                | CoreCommand::SplitColumn
+                | CoreCommand::CombineColumns
+                | CoreCommand::RemoveDuplicates),
+            ) => self.open_transform_panel(command),
             Ok(_) => {}
             Err(error) => self.set_status_raw(error.to_string()),
         }
@@ -262,6 +279,7 @@ impl RowlyApp {
                 )
             } else {
                 let group = match label {
+                    'D' if typed == "E" => self.t("menu.edit.data"),
                     'F' => self.t("menu.file"),
                     'E' => self.t("menu.edit"),
                     'V' => self.t("menu.view"),

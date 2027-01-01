@@ -35,7 +35,7 @@ fn editable_context() -> CommandContext {
 fn ids_and_all_shortcut_aliases_use_the_same_action() -> Result<(), Box<dyn Error>> {
     let registry = CommandRegistry::new(core_command_definitions())?;
     let context = editable_context();
-    assert_eq!(registry.commands().len(), 11);
+    assert_eq!(registry.commands().len(), 17);
     for definition in registry.commands() {
         assert_eq!(definition.id, definition.action.id());
         let mut calls = 0;
@@ -427,4 +427,52 @@ fn logical_and_physical_modifier_collisions_are_rejected() {
             ..
         })
     ));
+}
+
+// {
+//   責務: [data_commands_follow_the_design: データ整形6操作のID・Alt経路・有効条件を検証する。],
+//   処理: [IDごとのAlt経路を照合し、Table Editorの通常focusでだけ実行できることを確かめる。],
+//   引数: [],
+//   戻り値: [Result<(), Box<dyn Error>>: 全assertion成功、または登録エラー。]
+// }
+#[test]
+fn data_commands_follow_the_design() -> Result<(), Box<dyn Error>> {
+    let registry = CommandRegistry::new(core_command_definitions())?;
+    let context = editable_context();
+    for (id, path) in [
+        ("data.order.apply_view", ["E", "D", "O"]),
+        ("data.text.trim", ["E", "D", "T"]),
+        ("data.text.case", ["E", "D", "C"]),
+        ("data.column.split", ["E", "D", "S"]),
+        ("data.column.combine", ["E", "D", "J"]),
+        ("data.rows.remove_duplicates", ["E", "D", "D"]),
+    ] {
+        let definition = registry
+            .commands()
+            .find(|definition| definition.id == id)
+            .ok_or(id)?;
+        assert_eq!(definition.keytips_path, path);
+        assert!(registry.dispatch(id, &context, |_| ()).is_ok());
+        for blocked in [
+            CommandContext {
+                focus: CommandFocus::Modal,
+                ..context
+            },
+            CommandContext {
+                mode: CommandMode::Viewer,
+                ..context
+            },
+            CommandContext {
+                has_unapplied_csv_text: true,
+                ..context
+            },
+            CommandContext {
+                has_document: false,
+                ..context
+            },
+        ] {
+            assert!(registry.dispatch(id, &blocked, |_| ()).is_err());
+        }
+    }
+    Ok(())
 }

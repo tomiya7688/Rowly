@@ -100,7 +100,6 @@ impl ViewOrderState {
     /// Option<(usize, ViewSortDirection)>: 列と方向。並べ替えなしならNone
     /// ]
     /// ```
-    #[cfg(test)]
     pub fn view_sort(&self) -> Option<(usize, ViewSortDirection)> {
         self.view_sort
     }

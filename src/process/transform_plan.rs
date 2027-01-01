@@ -1,7 +1,7 @@
 //! 単一 physical source の明示データ変換を同じ確定入口へ集約する。
 use super::{
-    CombinePlan, CsvDocument, DocumentError, DuplicatePlan, FillPlan, RowOrderPlan, SplitPlan,
-    TextTransformPlan, ValidationViolation,
+    CombinePlan, CsvDocument, DocumentError, DuplicatePlan, FillPlan, ReplacePlan, ReplaceRequest,
+    RowOrderPlan, SplitPlan, TextTransformPlan, ValidationViolation,
     calculation::StructureEdit,
     remove_duplicates::KeepPolicy,
     sort_rows::SortKey,
@@ -33,6 +33,7 @@ pub enum TransformOperation {
         header: String,
         keep_sources: bool,
     },
+    Replace(ReplaceRequest),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,6 +43,7 @@ enum Payload {
     RemoveDuplicates(DuplicatePlan),
     Split(SplitPlan),
     Combine(CombinePlan),
+    Replace(ReplacePlan),
 }
 
 /// 確定前に表示できる変更件数と構造変更の概要。
@@ -55,7 +57,7 @@ pub struct TransformPreview {
 
 /* {
   "責務": {"CommitRequest": "共通commit経路が受け取る操作別payloadの借用"},
-  "フィールド": {"Sort": "行順", "Text": "文字列変換", "RemoveDuplicates": "重複除去", "Split": "列分割", "Combine": "列結合", "Fill": "Fill/Series/貼り付け"}
+  "フィールド": {"Sort": "行順", "Text": "文字列変換", "RemoveDuplicates": "重複除去", "Split": "列分割", "Combine": "列結合", "Fill": "Fill/Series/貼り付け", "Replace": "置換"}
 } */
 #[derive(Clone, Copy)]
 pub(super) enum CommitRequest<'a> {
@@ -65,6 +67,7 @@ pub(super) enum CommitRequest<'a> {
     Split(&'a SplitPlan),
     Combine(&'a CombinePlan),
     Fill(&'a FillPlan),
+    Replace(&'a ReplacePlan),
 }
 
 impl Payload {
@@ -81,6 +84,7 @@ impl Payload {
             Self::RemoveDuplicates(p) => CommitRequest::RemoveDuplicates(p),
             Self::Split(p) => CommitRequest::Split(p),
             Self::Combine(p) => CommitRequest::Combine(p),
+            Self::Replace(p) => CommitRequest::Replace(p),
         }
     }
 }
@@ -155,6 +159,18 @@ impl TransformPlan {
     pub fn structure_changes(&self) -> &[StructureEdit] {
         &self.structure_changes
     }
+    /* {
+      "責務": {"replace_plan": "置換の計画なら対象・変更前・変更後を返す"},
+      "処理": ["payloadが置換なら借用する"],
+      "引数": {},
+      "戻り値": {"plan": "ReplacePlan。置換以外はNone"}
+    } */
+    pub fn replace_plan(&self) -> Option<&ReplacePlan> {
+        match &self.payload {
+            Payload::Replace(plan) => Some(plan),
+            _ => None,
+        }
+    }
     pub fn stamp(&self) -> StateStamp {
         self.stamp
     }
@@ -223,6 +239,11 @@ impl CsvDocument {
                 preview.changed_cells = plan.values.len();
                 Payload::Combine(plan)
             }
+            TransformOperation::Replace(request) => {
+                let plan = self.plan_replace(request)?;
+                preview.changed_cells = plan.changes().len();
+                Payload::Replace(plan)
+            }
         };
         let structure_changes = structure_changes_of(&payload);
         let validation = match self.scratch_copy().apply_payload(payload.request()) {
@@ -289,6 +310,7 @@ impl CsvDocument {
             CommitRequest::Split(p) => self.verify_split_plan(p)?,
             CommitRequest::Combine(p) => self.verify_combine_plan(p)?,
             CommitRequest::Fill(p) => self.verify_fill_plan(p)?,
+            CommitRequest::Replace(p) => self.verify_replace_plan(p)?,
         }
         self.apply_payload(request)
     }
@@ -305,6 +327,7 @@ impl CsvDocument {
             CommitRequest::Sort(p) => return self.write_row_order_plan(p),
             CommitRequest::Text(p) => return self.write_text_transform_plan(p),
             CommitRequest::Fill(p) => return self.write_fill_plan(p),
+            CommitRequest::Replace(p) => return self.write_replace_plan(p),
             CommitRequest::RemoveDuplicates(p) if p.removed_count() == 0 => return Ok(0),
             _ => {}
         }
@@ -313,7 +336,10 @@ impl CsvDocument {
             CommitRequest::RemoveDuplicates(p) => self.write_duplicate_plan(p),
             CommitRequest::Split(p) => self.write_split_plan(p),
             CommitRequest::Combine(p) => self.write_combine_plan(p),
-            CommitRequest::Sort(_) | CommitRequest::Text(_) | CommitRequest::Fill(_) => {
+            CommitRequest::Sort(_)
+            | CommitRequest::Text(_)
+            | CommitRequest::Fill(_)
+            | CommitRequest::Replace(_) => {
                 unreachable!("single-write payloads return above")
             }
         };
@@ -340,7 +366,7 @@ impl CsvDocument {
 } */
 fn structure_changes_of(payload: &Payload) -> Vec<StructureEdit> {
     match payload {
-        Payload::Sort(_) | Payload::Text(_) => Vec::new(),
+        Payload::Sort(_) | Payload::Text(_) | Payload::Replace(_) => Vec::new(),
         Payload::RemoveDuplicates(p) => p
             .removed()
             .iter()

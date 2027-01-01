@@ -5,7 +5,7 @@
 - 対象は、正本CSVを変えるデータ変換です。View順の反映、Trim、大文字小文字変換、Split Column、Combine Columns、Remove Duplicates、Filter結果の削除を含みます。親Issueは #311 です。
 - View操作（Sort・Filter・表示書式）は非破壊です。正本を変えるのは、利用者が明示したデータ変換Commandだけです。
 - 採用案は、操作別のplannerを残し、その上に共通の変更計画（`TransformPlan`）を置く案です。StateStamp確認・preview・validation・構造変更通知・1 Undoのcommitを一箇所にまとめます（[共通契約](#変更計画の共通契約311で採用)）。
-- 操作別の実装契約は、Trim/Case（#313）、Remove Duplicates（#315）、Split/Combine（#314）、View Sort（#312）の各節にあります。GUI接続は #316 の範囲で、設計は[GUI（#316）](#gui316)にあります。
+- 操作別の実装契約は、Trim/Case（#313）、Remove Duplicates（#315）、Split/Combine（#314）、View Sort（#312）の各節にあります。GUI接続は #316 で実装済みで、設計は[GUI（#316）](#gui316)にあります。
 - 状態: 1.0の方針として確定。最終確認日: 2027-01-01。
 - 関連文書: [SESSION_STATE_TRANSITIONS.md](SESSION_STATE_TRANSITIONS.md)（StateStamp）、[COMMAND_REGISTRY.md](COMMAND_REGISTRY.md)、[UNDO_HISTORY.md](UNDO_HISTORY.md)、[DATA_MODEL_PRINCIPLES.md](DATA_MODEL_PRINCIPLES.md)。
 
@@ -277,7 +277,7 @@ GUI専用にしません。
 
 ## GUI（#316）
 
-状態: 設計済み・未実装。最終確認日: 2027-01-01。
+状態: 実装済み（`src/gui/transform_panel.rs`）。最終確認日: 2027-01-01。
 
 ### 範囲
 
@@ -338,7 +338,7 @@ GUIは、件数、sample、違反を自分で計算しません。表示する�
 現在の `TransformPlan` は、置換以外の変更前後を公開していません。#316では、coreに次を追加します。
 
 - `TransformPreview` に、移動する行数 `moved_rows` を追加します。View順の反映では、現在の `changed_cells`（移動行数×列数の概算）を表示しません。
-- `TransformPreview` に、操作別のsample `samples`（最大20件）と全件数を追加します。各sampleは、行番号、列番号（該当する場合）、変更前の値の一覧、変更後の値の一覧、残る行番号（重複除去だけ）を持ちます。
+- `TransformPreview` に、操作別のsample `samples`（最大20件）と全件数を追加します。各sampleは、行番号、列番号（該当する場合）、変更前の値の一覧、変更後の値の一覧、残る行番号（重複除去だけ）と、新しい行番号（View順の反映だけ）を持ちます。View順の反映の `changed_cells` は0です。
 - sampleは `plan_transform` が、計画と同じdocumentから作ります。
 
 ### CommandとAlt KeyTips
@@ -358,7 +358,7 @@ GUIは、件数、sample、違反を自分で計算しません。表示する�
 - 専用ショートカットは割り当てません。
 - 適用範囲は、Table Editorの通常focusです。有効条件は、CSVがあり、未適用のCSV textが無いことです。選択列が無いなどの不足は、パネル内で示します。
 - 表示名・説明・分類は、他のCommandと同じく翻訳カタログから引きます。分類は「編集」です。
-- Alt KeyTipsの階層をたどる操作は、まだ接続されていません（#113）。#316はCommandの登録とAlt経路の指定まで行います。Alt経路の到達確認は#113の接続後に行います。
+- Alt KeyTipsは登録されたAlt経路をたどって実行します。6つの経路の到達はKeyTipsのテストで確認します。
 
 ### テスト
 

@@ -114,7 +114,11 @@ impl RowlyApp {
                 WorkspaceMode::Viewer => CommandMode::Viewer,
                 WorkspaceMode::Help => CommandMode::Help,
             },
-            focus: if self.file_dialog.is_some() || self.paste_format_dialog.is_some() {
+            focus: if self.file_dialog.is_some()
+                || self.paste_format_dialog.is_some()
+                || self.transform_panel.is_some()
+                || self.view_layout.has_dialog()
+            {
                 CommandFocus::Modal
             } else if ctx.wants_keyboard_input() {
                 CommandFocus::TextInput
@@ -169,7 +173,7 @@ impl RowlyApp {
     //   "戻り値": []
     // }
     pub(super) fn handle_file_shortcuts(&mut self, ctx: &egui::Context) {
-        if self.file_dialog.is_some() {
+        if self.file_dialog.is_some() || self.transform_panel.is_some() {
             return;
         }
         let pressed: Vec<egui::KeyboardShortcut> = ctx.input(|input| {
@@ -292,6 +296,7 @@ impl RowlyApp {
         self.code_buffer_dirty = false;
         self.document = Some(document);
         self.view = super::view_order::ViewOrderState::default();
+        self.view_layout = Default::default();
         self.calculation_engine = CalculationEngine::default();
         self.calculation_editor_target = None;
         self.project_session = None;

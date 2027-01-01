@@ -290,7 +290,10 @@ impl RowlyApp {
     //   戻り値: [(): shortcutに対応するstable commandをdispatchする。]
     // }
     pub(super) fn handle_calculation_shortcuts(&mut self, ctx: &egui::Context) {
-        if self.mode != WorkspaceMode::TableEditor || ctx.wants_keyboard_input() {
+        if self.mode != WorkspaceMode::TableEditor
+            || ctx.wants_keyboard_input()
+            || self.transform_panel.is_some()
+        {
             return;
         }
         let (bind, unbind, recalculate, show) = ctx.input(|input| {

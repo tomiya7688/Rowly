@@ -1,7 +1,7 @@
 use crate::{
     process::{
         CellRef, CsvDocument, CsvFileWatcher, ValidationViolation,
-        calculation::{CalculationEngine, CalculationStatus, CalculationTrigger},
+        calculation::{CalculationEngine, CalculationTrigger},
     },
     project_session::ProjectSession,
 };
@@ -46,6 +46,12 @@ mod table_editor;
 mod table_style;
 #[path = "gui/theme.rs"]
 mod theme;
+#[path = "gui/transform_panel.rs"]
+mod transform_panel;
+#[path = "gui/view_grid.rs"]
+mod view_grid;
+#[path = "gui/view_layout.rs"]
+mod view_layout;
 #[path = "gui/view_order.rs"]
 mod view_order;
 pub use fonts::install_japanese_font;
@@ -237,7 +243,7 @@ impl StatusMessage {
 
 // {
 //   責務: [RowlyApp: CSV documentとGUI各画面の状態を保持し、ユーザー操作をprocess APIへ仲介する。]
-//   フィールド: [mode/help_return_mode: 現在画面とhelpからの復帰先。 path_input/reference_input: pathとcell address入力。 code_buffer/code_buffer_dirty: CSV text編集値と未適用状態。 document/file_watcher: 開いたCSVと外部変更監視。 status/zoom: 表示messageと拡大率。 selection/selection_anchor: 選択cellと範囲起点。 editing/edit_value: inline edit状態と入力text。 validation_candidates_open/validation_candidate_index: 入力候補popup状態。 help: help viewer。 view: 表示だけの並べ替え状態と表示行から文書行への対応表。 history_panel_open: 操作履歴パネルの開閉。 keytips: Alt KeyTipsの入力途中の状態。 paste_format_dialog/paste_format_waiting: 形式を選んで貼り付ける確認画面と、貼り付けイベント待ちの印。 file_dialog: 新規作成・別名保存・コピー保存・破棄確認の画面状態。 search: 検索・置換パネルの状態。 language: 画面の表示言語。]
+//   フィールド: [mode/help_return_mode: 現在画面とhelpからの復帰先。 path_input/reference_input: pathとcell address入力。 code_buffer/code_buffer_dirty: CSV text編集値と未適用状態。 document/file_watcher: 開いたCSVと外部変更監視。 status/zoom: 表示messageと拡大率。 selection/selection_anchor: 選択cellと範囲起点。 editing/edit_value: inline edit状態と入力text。 validation_candidates_open/validation_candidate_index: 入力候補popup状態。 help: help viewer。 view: 表示だけの並べ替え状態と表示行から文書行への対応表。 history_panel_open: 操作履歴パネルの開閉。 keytips: Alt KeyTipsの入力途中の状態。 paste_format_dialog/paste_format_waiting: 形式を選んで貼り付ける確認画面と、貼り付けイベント待ちの印。 file_dialog: 新規作成・別名保存・コピー保存・破棄確認の画面状態。 search: 検索・置換パネルの状態。 view_layout: Viewモードの列レイアウト・undo履歴・dialog(session内だけ)。 transform_panel: データ整形のpreviewパネルの状態。 language: 画面の表示言語。]
 // }
 pub struct RowlyApp {
     mode: WorkspaceMode,
@@ -272,7 +278,9 @@ pub struct RowlyApp {
     paste_format_waiting: bool,
     file_dialog: Option<file_actions::FileDialog>,
     search: search_panel::SearchPanel,
+    transform_panel: Option<transform_panel::TransformPanel>,
     language: Language,
+    view_layout: view_layout::ViewLayoutState,
 }
 
 impl Default for RowlyApp {
@@ -317,7 +325,9 @@ impl Default for RowlyApp {
             paste_format_waiting: false,
             file_dialog: None,
             search: search_panel::SearchPanel::default(),
+            transform_panel: None,
             language,
+            view_layout: view_layout::ViewLayoutState::default(),
         }
     }
 }
@@ -437,16 +447,7 @@ impl RowlyApp {
                 }
                 WorkspaceMode::Viewer => {
                     self.show_search_panel(ui);
-                    let scroll = std::mem::take(&mut self.search.scroll_pending);
-                    let current = self.search.current_cell();
-                    let document = self.document.as_ref().expect("document checked above");
-                    self.show_table_preview(
-                        ui,
-                        document,
-                        &self.calculation_engine,
-                        true,
-                        (current, scroll),
-                    );
+                    self.show_view_table(ui);
                 }
                 WorkspaceMode::Help => unreachable!("handled before workspace rendering"),
             }
@@ -479,88 +480,6 @@ impl RowlyApp {
         }
         self.help.open(target);
         self.mode = WorkspaceMode::Help;
-    }
-
-    // {
-    //   責務: [show_table_preview: documentの全rowをread-only gridとして表示する。]
-    //   処理: [row numberとcell valueを描画し、binding targetはderived resultを表示する。]
-    //   引数: [self: GUI状態。 ui: preview描画先。 document: canonical CSV。 calculation_engine: derived result source。 header: 先頭rowを見出し扱いするか。 search: 現在の検索結果cellと、そこへscrollするか。]
-    //   戻り値: [(): document内容を閲覧表示する。]
-    // }
-    fn show_table_preview(
-        &self,
-        ui: &mut egui::Ui,
-        document: &CsvDocument,
-        calculation_engine: &CalculationEngine,
-        header: bool,
-        search: (Option<CellRef>, bool),
-    ) {
-        egui::ScrollArea::both().show(ui, |ui| {
-            egui::Grid::new("csv_preview")
-                .striped(true)
-                .min_col_width(80.0)
-                .show(ui, |ui| {
-                    for (row_index, row) in document.rows().enumerate() {
-                        ui.weak((row_index + 1).to_string());
-                        for (column_index, value) in row.iter().enumerate() {
-                            let derived_result = calculation_engine
-                                .bindings()
-                                .find(|binding| {
-                                    binding.target().single_cell()
-                                        == Some(CellRef::new(row_index, column_index))
-                                })
-                                .and_then(|binding| calculation_engine.result(binding.id()));
-                            let display_value = derived_result
-                                .and_then(|result| result.value.as_deref())
-                                .unwrap_or(value);
-                            let cell = ui.scope(|ui| {
-                                if header && row_index == 0 {
-                                    ui.strong(display_value);
-                                } else if let Some(result) = derived_result {
-                                    match &result.status {
-                                        CalculationStatus::Evaluated => {
-                                            ui.colored_label(
-                                                egui::Color32::LIGHT_BLUE,
-                                                display_value,
-                                            );
-                                        }
-                                        CalculationStatus::Stale => {
-                                            ui.colored_label(
-                                                egui::Color32::YELLOW,
-                                                format!("{display_value} (stale)"),
-                                            );
-                                        }
-                                        CalculationStatus::Error(error) => {
-                                            ui.colored_label(
-                                                egui::Color32::LIGHT_RED,
-                                                format!("#ERROR: {error}"),
-                                            );
-                                        }
-                                        CalculationStatus::Pending => {
-                                            ui.weak(self.t("calc.status.pending"));
-                                        }
-                                    }
-                                } else {
-                                    ui.label(display_value);
-                                }
-                            });
-                            if search.0 == Some(CellRef::new(row_index, column_index)) {
-                                // 現在の検索結果を枠で示す
-                                ui.painter().rect_stroke(
-                                    cell.response.rect,
-                                    0.0,
-                                    ui.visuals().selection.stroke,
-                                    egui::StrokeKind::Outside,
-                                );
-                                if search.1 {
-                                    cell.response.scroll_to_me(None);
-                                }
-                            }
-                        }
-                        ui.end_row();
-                    }
-                });
-        });
     }
 
     // {
@@ -615,6 +534,7 @@ impl eframe::App for RowlyApp {
         self.handle_search_keys(ctx);
         self.handle_file_shortcuts(ctx);
         self.handle_grid_keys(ctx);
+        self.handle_view_keys(ctx);
         self.handle_calculation_shortcuts(ctx);
         self.show_menu(ctx);
         self.show_toolbar(ctx);
@@ -623,6 +543,8 @@ impl eframe::App for RowlyApp {
         self.show_history_panel(ctx);
         self.show_paste_format_dialog(ctx);
         self.show_file_dialog(ctx);
+        self.show_transform_panel(ctx);
+        self.show_layout_dialog(ctx);
         self.show_workspace(ctx);
         self.show_keytips(ctx);
     }

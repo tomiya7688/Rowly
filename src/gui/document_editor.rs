@@ -1,4 +1,5 @@
-use crate::process::{CellRef, CsvDocument, DocumentError};
+use crate::process::calculation::{CalculationEngine, StructureEdit};
+use crate::process::{CellRef, DocumentError};
 
 use super::{RowlyApp, StatusMessage, update_selection, validation_status};
 
@@ -174,62 +175,106 @@ impl RowlyApp {
 
     // {
     //   責務: [insert_row: 選択rowの位置へ1行を挿入する。]
-    //   処理: [CsvDocument::insert_rowsを呼び、共通結果処理へ渡す。]
+    //   処理: [InsertRowsの構造編集をedit_structureへ渡す。]
     //   引数: [self: 選択位置・documentを保持する画面状態。]
     //   戻り値: [(): 挿入結果をstatus・selectionへ反映する。]
     //   副作用: [documentがあればrow構造を変更する。]
     // }
     pub(super) fn insert_row(&mut self) {
-        let result = self
-            .document
-            .as_mut()
-            .map(|document| document.insert_rows(self.selection.row(), 1));
-        self.apply_structure_result(result, "status.inserted_row");
+        let edit = StructureEdit::InsertRows {
+            index: self.selection.row(),
+            count: 1,
+        };
+        self.edit_structure(edit, "status.inserted_row");
     }
 
     // {
     //   責務: [delete_row: 選択rowを1行削除する。]
-    //   処理: [CsvDocument::delete_rowsを呼び、共通結果処理へ渡す。]
+    //   処理: [DeleteRowsの構造編集をedit_structureへ渡す。]
     //   引数: [self: 選択位置・documentを保持する画面状態。]
     //   戻り値: [(): 削除結果をstatus・selectionへ反映する。]
     //   副作用: [documentがあればrow構造を変更する。]
     // }
     pub(super) fn delete_row(&mut self) {
-        let result = self
-            .document
-            .as_mut()
-            .map(|document| document.delete_rows(self.selection.row(), 1));
-        self.apply_structure_result(result, "status.deleted_row");
+        let edit = StructureEdit::DeleteRows {
+            index: self.selection.row(),
+            count: 1,
+        };
+        self.edit_structure(edit, "status.deleted_row");
     }
 
     // {
     //   責務: [insert_column: 選択columnの位置へ1列を挿入する。]
-    //   処理: [CsvDocument::insert_columnsを呼び、共通結果処理へ渡す。]
+    //   処理: [InsertColumnsの構造編集をedit_structureへ渡す。]
     //   引数: [self: 選択位置・documentを保持する画面状態。]
     //   戻り値: [(): 挿入結果をstatus・selectionへ反映する。]
     //   副作用: [documentがあればcolumn構造を変更する。]
     // }
     pub(super) fn insert_column(&mut self) {
-        let result = self
-            .document
-            .as_mut()
-            .map(|document| document.insert_columns(self.selection.column(), 1));
-        self.apply_structure_result(result, "status.inserted_column");
+        let edit = StructureEdit::InsertColumns {
+            index: self.selection.column(),
+            count: 1,
+        };
+        self.edit_structure(edit, "status.inserted_column");
     }
 
     // {
     //   責務: [delete_column: 選択columnを1列削除する。]
-    //   処理: [CsvDocument::delete_columnsを呼び、共通結果処理へ渡す。]
+    //   処理: [DeleteColumnsの構造編集をedit_structureへ渡す。]
     //   引数: [self: 選択位置・documentを保持する画面状態。]
     //   戻り値: [(): 削除結果をstatus・selectionへ反映する。]
     //   副作用: [documentがあればcolumn構造を変更する。]
     // }
     pub(super) fn delete_column(&mut self) {
-        let result = self
-            .document
-            .as_mut()
-            .map(|document| document.delete_columns(self.selection.column(), 1));
-        self.apply_structure_result(result, "status.deleted_column");
+        let edit = StructureEdit::DeleteColumns {
+            index: self.selection.column(),
+            count: 1,
+        };
+        self.edit_structure(edit, "status.deleted_column");
+    }
+
+    // {
+    //   "責務": { "edit_structure": "構造編集をdocumentとCalculation Bindingへ適用する" },
+    //   "処理": ["CsvDocument::edit_structureを呼ぶ", "結果をstatusへ反映し、Bindingを再計算する"],
+    //   "引数": { "edit": "適用する構造編集", "success": "成功時のstatusキー" },
+    //   "戻り値": []
+    // }
+    fn edit_structure(&mut self, edit: StructureEdit, success: &'static str) {
+        let before = self.calculation_engine.clone();
+        let result = self.document.as_mut().map(|document| {
+            document
+                .edit_structure(edit, &mut self.calculation_engine)
+                .map(|_| ())
+        });
+        let succeeded = matches!(result, Some(Ok(())));
+        self.apply_structure_result(result, success);
+        if succeeded {
+            if let Err(message) = self.refresh_calculation(&before) {
+                self.set_status_raw(message);
+            }
+        }
+    }
+
+    // {
+    //   "責務": { "refresh_calculation": "構造編集や履歴移動の後にBindingの状態と画面を同期する" },
+    //   "処理": ["規則が変わったら未保存にして式の入力欄を読み直させる", "全Bindingを再計算する"],
+    //   "引数": { "before": "操作前のengine" },
+    //   "戻り値": { "result": "再計算に失敗した場合はerrorの文面" },
+    //   "副作用": { "self": "calculation_bindings_dirtyと式の入力対象を更新する" }
+    // }
+    pub(super) fn refresh_calculation(&mut self, before: &CalculationEngine) -> Result<(), String> {
+        if !self.calculation_engine.has_same_rules(before) {
+            self.calculation_bindings_dirty = true;
+            // Bindingが移動するため、選択cellの式を読み直す。
+            self.calculation_editor_target = None;
+        }
+        let Some(document) = self.document.as_ref() else {
+            return Ok(());
+        };
+        self.calculation_engine
+            .recalculate_all(document)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
     }
 
     // {
@@ -277,20 +322,21 @@ impl RowlyApp {
 
     // {
     //   責務: [undo: documentの直近commandを取り消し、selectionを有効範囲へ保つ。]
-    //   処理: [CsvDocument::undo結果をstatusへ反映し、変更時はselectionをclampする。]
+    //   処理: [CsvDocument::undo_with_calculation結果をstatusへ反映し、変更時はselectionをclampする。]
     //   引数: [self: document・selection・statusを保持する画面状態。]
     //   戻り値: [(): undo結果をstatus・selection・editing stateへ反映する。]
     // }
     pub(super) fn undo(&mut self) {
-        match self.document.as_mut().map(CsvDocument::undo) {
+        let before = self.calculation_engine.clone();
+        let result = self
+            .document
+            .as_mut()
+            .map(|document| document.undo_with_calculation(&mut self.calculation_engine));
+        match result {
             Some(Ok(true)) => {
-                self.status = match self
-                    .document
-                    .as_ref()
-                    .map(|document| self.calculation_engine.recalculate_all(document))
-                {
-                    Some(Ok(_)) | None => StatusMessage::new("status.undone", &[]),
-                    Some(Err(error)) => StatusMessage::raw(error.to_string()),
+                self.status = match self.refresh_calculation(&before) {
+                    Ok(()) => StatusMessage::new("status.undone", &[]),
+                    Err(message) => StatusMessage::raw(message),
                 };
                 self.clamp_selection();
             }
@@ -303,20 +349,21 @@ impl RowlyApp {
 
     // {
     //   責務: [redo: documentの直近undo commandを再適用し、selectionを有効範囲へ保つ。]
-    //   処理: [CsvDocument::redo結果をstatusへ反映し、変更時はselectionをclampする。]
+    //   処理: [CsvDocument::redo_with_calculation結果をstatusへ反映し、変更時はselectionをclampする。]
     //   引数: [self: document・selection・statusを保持する画面状態。]
     //   戻り値: [(): redo結果をstatus・selection・editing stateへ反映する。]
     // }
     pub(super) fn redo(&mut self) {
-        match self.document.as_mut().map(CsvDocument::redo) {
+        let before = self.calculation_engine.clone();
+        let result = self
+            .document
+            .as_mut()
+            .map(|document| document.redo_with_calculation(&mut self.calculation_engine));
+        match result {
             Some(Ok(true)) => {
-                self.status = match self
-                    .document
-                    .as_ref()
-                    .map(|document| self.calculation_engine.recalculate_all(document))
-                {
-                    Some(Ok(_)) | None => StatusMessage::new("status.undone", &[]),
-                    Some(Err(error)) => StatusMessage::raw(error.to_string()),
+                self.status = match self.refresh_calculation(&before) {
+                    Ok(()) => StatusMessage::new("status.undone", &[]),
+                    Err(message) => StatusMessage::raw(message),
                 };
                 self.clamp_selection();
             }

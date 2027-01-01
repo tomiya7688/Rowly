@@ -98,24 +98,23 @@ impl RowlyApp {
 
     // {
     //   責務: [advance_history: 履歴の時点へ既存のredoを繰り返して進み、selectionとstatusを更新する。]
-    //   処理: [CsvDocument::advance_history_positionを呼び、変更があれば再計算してselectionをclampする。]
+    //   処理: [CsvDocument::advance_history_position_with_calculationを呼び、変更があれば再計算してselectionをclampする。]
     //   引数: [self: document・selection・statusを持つ画面状態。 position: 進めるredo回数。]
     //   戻り値: [(): 結果をstatus・selection・editing stateへ反映する。]
     // }
     pub(super) fn advance_history(&mut self, position: usize) {
-        match self
-            .document
-            .as_mut()
-            .map(|document| document.advance_history_position(position))
-        {
+        let before = self.calculation_engine.clone();
+        let result = self.document.as_mut().map(|document| {
+            document
+                .advance_history_position_with_calculation(position, &mut self.calculation_engine)
+        });
+        match result {
             Some(Ok(steps)) => {
-                self.status = match self
-                    .document
-                    .as_ref()
-                    .map(|document| self.calculation_engine.recalculate_all(document))
-                {
-                    Some(Err(error)) => StatusMessage::raw(error.to_string()),
-                    _ => StatusMessage::new("history.advanced", &[("steps", &steps.to_string())]),
+                self.status = match self.refresh_calculation(&before) {
+                    Err(message) => StatusMessage::raw(message),
+                    Ok(()) => {
+                        StatusMessage::new("history.advanced", &[("steps", &steps.to_string())])
+                    }
                 };
                 self.clamp_selection();
             }
@@ -127,24 +126,23 @@ impl RowlyApp {
 
     // {
     //   責務: [restore_history: 履歴の時点へ既存のundoを繰り返して戻し、selectionとstatusを更新する。]
-    //   処理: [CsvDocument::restore_history_positionを呼び、変更があれば再計算してselectionをclampする。]
+    //   処理: [CsvDocument::restore_history_position_with_calculationを呼び、変更があれば再計算してselectionをclampする。]
     //   引数: [self: document・selection・statusを持つ画面状態。 position: 戻すundo回数。]
     //   戻り値: [(): 復元結果をstatus・selection・editing stateへ反映する。]
     // }
     pub(super) fn restore_history(&mut self, position: usize) {
-        match self
-            .document
-            .as_mut()
-            .map(|document| document.restore_history_position(position))
-        {
+        let before = self.calculation_engine.clone();
+        let result = self.document.as_mut().map(|document| {
+            document
+                .restore_history_position_with_calculation(position, &mut self.calculation_engine)
+        });
+        match result {
             Some(Ok(steps)) => {
-                self.status = match self
-                    .document
-                    .as_ref()
-                    .map(|document| self.calculation_engine.recalculate_all(document))
-                {
-                    Some(Err(error)) => StatusMessage::raw(error.to_string()),
-                    _ => StatusMessage::new("history.restored", &[("steps", &steps.to_string())]),
+                self.status = match self.refresh_calculation(&before) {
+                    Err(message) => StatusMessage::raw(message),
+                    Ok(()) => {
+                        StatusMessage::new("history.restored", &[("steps", &steps.to_string())])
+                    }
                 };
                 self.clamp_selection();
             }

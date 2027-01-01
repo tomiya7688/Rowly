@@ -6,8 +6,8 @@
 - Fillでは相対軸だけを移動し、絶対軸は固定します。
 - 行・列の挿入・削除では、modeに関係なく参照先の論理cellを追跡します。参照先が削除された参照は`DeletedReference`となり、評価はerrorです。
 - 式と`$`はCSV本文へ書き込みません。
-- 状態: 設計確定（#325）。単一cell・range・engine側の構造編集は実装済み（#326・#290・#327）。GUI接続は未実装です。
-- 最終確認日: 2026-12-25
+- 状態: 設計確定（#325）。単一cell・range・engine側の構造編集は実装済み（#326・#290・#327）。GUIの行・列操作とUndo/Redoの接続も実装済みです（#343）。
+- 最終確認日: 2027-01-01
 - 関連文書: [`CALCULATION_LIBRARY.md`](CALCULATION_LIBRARY.md)、[`EDIT_OPERATIONS.md`](EDIT_OPERATIONS.md)、[`DSL_REFERENCE.md`](DSL_REFERENCE.md)、[`DATA_MODEL_PRINCIPLES.md`](DATA_MODEL_PRINCIPLES.md)
 
 ## 目的
@@ -48,7 +48,7 @@ DSLではセル参照を`CellValue("$A$1")` のように引用符内に書きま
 - 実装済み: 単一cellの4参照mode、DSL解析、評価時のresolve、serialize、range宣言のFill時に相対軸だけを移動する動作。`$`を含まない参照は従来どおり両軸相対です。
 - 構造編集（#327、engine API）: `CalculationEngine::apply_structure_edit` が行・列の挿入削除に合わせてBindingのtargetと式内の全cell参照（相対・絶対とも）を同じ論理cellへ付け替え、全resultを再計算待ちにする。参照先が削除された参照は`DeletedReference`になり、評価は`DeletedReference` errorで、保存形式では`CellValue("#REF!")`と書く。targetの行・列が削除されたBindingは取り除く。`dsl:<cell>` 形式のIDは新しいtargetへ付け替える（DSL宣言とGUIがtargetからIDを導出するため）。それ以外のIDは変えない。付け替えた(旧ID, 新ID)は`StructureEditReport.renamed`で報告する。
 - range参照（#290）: 集計関数の引数 `CellRange("B2:B100")` として実装済み。端点ごとに`A1`・`$A$1`・`$A1`・`A$1`のmodeを持ち、Fill時に相対軸だけが移動する（例: `Sum(CellRange("$A$2:A2"))` を縦にFillすると累計）。構造編集のrange追従は`CALCULATION_LIBRARY.md`の集計関数の規則を参照。
-- 未実装:GUIの行・列操作とUndo/Redoからengineへ構造編集を伝える接続（履歴が構造編集の種類と位置を公開する必要がある）。
+- GUI接続（#343）: GUIの行・列の挿入削除は`CsvDocument::edit_structure`でdocumentとengineを同時に更新する。履歴のcommandが構造編集と失われたBinding（削除した参照先・target）を保持し、Undo/Redo・履歴パネルの移動で元へ戻す。編集後に利用者が解除・再設定した規則は復活させない。DSLとCLIには行・列の構造編集操作が無いため、接続先はまだ無い。
 
 ## Fill
 
@@ -110,15 +110,15 @@ $A$1:B10
 
 ### 未解決事項
 
-- targetの行・列削除でBindingを取り除く挙動を、利用者へどう通知するか（GUI接続の設計で決めます）。
-- GUIの行・列操作とUndo/Redoからengineへ構造編集を伝える接続（#327のGUI部分。未実装）。
+- targetの行・列削除でBindingを取り除く挙動を、利用者へどう通知するか（#343では通知を追加していません）。
 - 範囲参照の端点だけが削除された場合の縮小規則は、`CALCULATION_LIBRARY.md`の集計関数の規則を正本とします。
 
 ### 依存関係
 
 - #326: DSL上の4 mode表記と単一cell参照（実装済み）。
 - #290: range参照（実装済み）。
-- #327: engine側の構造編集（実装済み）。GUI接続は未実装です。
+- #327: engine側の構造編集（実装済み）。
+- #343: GUIとUndo/Redoの接続（実装済み）。
 
 ## Code / CSVとの分離
 

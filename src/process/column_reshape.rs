@@ -16,6 +16,7 @@
 //! 1つのCsvDocumentは1つのphysical sourceなので、source間の列は結合しない
 //! ]
 //! ```
+use super::transform_plan::CommitRequest;
 use super::{CellRef, CsvDocument, DocumentError};
 
 /// ```text
@@ -191,25 +192,23 @@ impl CsvDocument {
         })
     }
 
-    /// ```text
-    /// 責務: [
-    /// apply_split_plan: 分割計画をdocumentへ1回のUndoで適用する
-    /// ]
-    /// 処理: [
-    /// 1: 現在のdocumentで計画を作り直し、古い計画なら拒否する
-    /// 2: 元列の直後へ列を追加し、headerと分割値を設定し、必要なら元列を削除する
-    /// ]
-    /// 引数: [
-    /// plan: &SplitPlan
-    /// ]
-    /// 戻り値: [
-    /// usize: 追加した列数
-    /// ]
-    /// エラー: [
-    /// DocumentError: 計画が古い場合、または適用に失敗した場合（途中の変更はrollbackする）
-    /// ]
-    /// ```
+    /* {
+      "責務": {"apply_split_plan": "分割計画を共通経路で1回のUndoとして適用する"},
+      "処理": ["共通のcommit経路へ計画を渡す"],
+      "引数": {"plan": "適用する計画"},
+      "戻り値": {"result": "成功時の件数。古い計画や検証違反はエラー"}
+    } */
     pub fn apply_split_plan(&mut self, plan: &SplitPlan) -> Result<usize, DocumentError> {
+        self.commit_payload(CommitRequest::Split(plan))
+    }
+
+    /* {
+      "責務": {"verify_split_plan": "分割計画が現在の表と一致するか確認する"},
+      "処理": ["現在のdocumentで計画し直して照合する"],
+      "引数": {"plan": "照合する計画"},
+      "戻り値": {"result": "古い計画ならエラー"}
+    } */
+    pub(super) fn verify_split_plan(&self, plan: &SplitPlan) -> Result<(), DocumentError> {
         let current = self.plan_split_column(
             plan.column,
             &plan.delimiter,
@@ -221,6 +220,16 @@ impl CsvDocument {
                 "rows changed after the split was planned; plan again".into(),
             ));
         }
+        Ok(())
+    }
+
+    /* {
+      "責務": {"write_split_plan": "元列の直後へ分割値の列を追加し、必要なら元列を削除する"},
+      "処理": ["照合済みの計画を書き込む。transactionは共通経路が管理する"],
+      "引数": {"plan": "照合済みの計画"},
+      "戻り値": {"result": "件数またはエラー"}
+    } */
+    pub(super) fn write_split_plan(&mut self, plan: &SplitPlan) -> Result<usize, DocumentError> {
         let first = plan.column + 1;
         let mut values = Vec::new();
         for (offset, header) in plan.headers.iter().enumerate() {
@@ -237,7 +246,7 @@ impl CsvDocument {
         } else {
             &[plan.column]
         };
-        self.apply_reshape(first, count, values, deletes)?;
+        self.reshape_steps(first, count, values, deletes)?;
         Ok(count)
     }
 
@@ -339,25 +348,24 @@ impl CsvDocument {
         })
     }
 
-    /// ```text
-    /// 責務: [
-    /// apply_combine_plan: 結合計画をdocumentへ1回のUndoで適用する
-    /// ]
-    /// 処理: [
-    /// 1: 現在のdocumentで計画を作り直し、古い計画なら拒否する
-    /// 2: 最も右の元列の直後へ列を追加し、headerと結合値を設定し、必要なら元列を右から削除する
-    /// ]
-    /// 引数: [
-    /// plan: &CombinePlan
-    /// ]
-    /// 戻り値: [
-    /// (): 成功時に値を返さない
-    /// ]
-    /// エラー: [
-    /// DocumentError: 計画が古い場合、または適用に失敗した場合（途中の変更はrollbackする）
-    /// ]
-    /// ```
+    /* {
+      "責務": {"apply_combine_plan": "結合計画を共通経路で1回のUndoとして適用する"},
+      "処理": ["共通のcommit経路へ計画を渡す"],
+      "引数": {"plan": "適用する計画"},
+      "戻り値": {"result": "成功時は値なし。古い計画や検証違反はエラー"}
+    } */
     pub fn apply_combine_plan(&mut self, plan: &CombinePlan) -> Result<(), DocumentError> {
+        self.commit_payload(CommitRequest::Combine(plan))
+            .map(|_| ())
+    }
+
+    /* {
+      "責務": {"verify_combine_plan": "結合計画が現在の表と一致するか確認する"},
+      "処理": ["現在のdocumentで計画し直して照合する"],
+      "引数": {"plan": "照合する計画"},
+      "戻り値": {"result": "古い計画ならエラー"}
+    } */
+    pub(super) fn verify_combine_plan(&self, plan: &CombinePlan) -> Result<(), DocumentError> {
         let current = self.plan_combine_columns(
             &plan.columns,
             &plan.separator,
@@ -369,6 +377,19 @@ impl CsvDocument {
                 "rows changed after the combine was planned; plan again".into(),
             ));
         }
+        Ok(())
+    }
+
+    /* {
+      "責務": {"write_combine_plan": "最も右の元列の直後へ結合列を追加し、必要なら元列を削除する"},
+      "処理": ["照合済みの計画を書き込む。transactionは共通経路が管理する"],
+      "引数": {"plan": "照合済みの計画"},
+      "戻り値": {"result": "件数またはエラー"}
+    } */
+    pub(super) fn write_combine_plan(
+        &mut self,
+        plan: &CombinePlan,
+    ) -> Result<usize, DocumentError> {
         let rightmost = plan.columns.iter().copied().max().unwrap_or(0);
         let target = rightmost + 1;
         let mut values = vec![(CellRef::new(0, target), plan.header.clone())];
@@ -382,7 +403,8 @@ impl CsvDocument {
             plan.columns.clone()
         };
         deletes.sort_unstable_by(|a, b| b.cmp(a));
-        self.apply_reshape(target, 1, values, &deletes)
+        self.reshape_steps(target, 1, values, &deletes)?;
+        Ok(1)
     }
 
     /// ```text
@@ -420,41 +442,7 @@ impl CsvDocument {
 
     // {
     // 責務: [
-    // apply_reshape: 列追加・値設定・複数列削除を1つのtransactionで行い、失敗時はrollbackする
-    // ]
-    // 引数: [
-    // index: usize 追加する位置
-    // count: usize 追加する列数
-    // values: Vec<(CellRef, String)> 設定する値
-    // deletes: &[usize] 並べた順に削除する列
-    // ]
-    // 戻り値: [
-    // Result<(), DocumentError>: 失敗時はrollback済みで、rollbackも失敗した場合は両方を伝える
-    // ]
-    // }
-    fn apply_reshape(
-        &mut self,
-        index: usize,
-        count: usize,
-        values: Vec<(CellRef, String)>,
-        deletes: &[usize],
-    ) -> Result<(), DocumentError> {
-        self.begin_transaction()?;
-        let result = self.reshape_steps(index, count, values, deletes);
-        match result {
-            Ok(()) => self.commit_transaction(),
-            Err(error) => Err(match self.rollback_transaction() {
-                Ok(()) => error,
-                Err(rollback) => {
-                    DocumentError::Edit(format!("{error}; rollback also failed: {rollback}"))
-                }
-            }),
-        }
-    }
-
-    // {
-    // 責務: [
-    // reshape_steps: transaction内で列追加・値設定・列削除を順に行う
+    // reshape_steps: 共通経路のtransaction内で列追加・値設定・列削除を順に行う
     // ]
     // 引数: [
     // index: usize

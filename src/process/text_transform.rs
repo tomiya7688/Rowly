@@ -11,6 +11,7 @@
 //! 変更が無い計画は履歴もdirtyも変えない
 //! ]
 //! ```
+use super::transform_plan::CommitRequest;
 use super::{CellRange, CellRef, CsvDocument, DocumentError};
 
 /// ```text
@@ -268,38 +269,49 @@ impl CsvDocument {
         })
     }
 
-    /// ```text
-    /// 責務: [
-    /// apply_text_transform_plan: 変換計画をdocumentへ原子的に適用し、1回のUndoにまとめる
-    /// ]
-    /// 処理: [
-    /// 1: 計画作成後にdocumentが変わっていないか、変更前の値で確認する
-    /// 2: 全変更を検証規則に照らして確認し、問題が無ければ一括で書き込む
-    /// ]
-    /// 引数: [
-    /// plan: plan_text_transformで作った計画
-    /// ]
-    /// 戻り値: [
-    /// usize: 実際に変更したcell数
-    /// ]
-    /// 副作用: [
-    /// 変更があれば履歴1件とdirty状態が更新される。変更0件なら何も記録しない
-    /// ]
-    /// エラー: [
-    /// DocumentError: 計画作成後にcellが変わった、または変換後の値が検証規則に反する場合（何も変更しない）
-    /// ]
-    /// ```
+    /* {
+      "責務": {"apply_text_transform_plan": "文字列変換計画を共通経路で1回のUndoとして適用する"},
+      "処理": ["共通のcommit経路へ計画を渡す"],
+      "引数": {"plan": "適用する計画"},
+      "戻り値": {"result": "成功時の件数。古い計画や検証違反はエラー"}
+    } */
     pub fn apply_text_transform_plan(
         &mut self,
         plan: &TextTransformPlan,
     ) -> Result<usize, DocumentError> {
-        // 対象全体を再計算し、計画時と同じ変更になるか確認する（変更なしだったcellの後からの変化も検出する）
+        self.commit_payload(CommitRequest::Text(plan))
+    }
+
+    /* {
+      "責務": {"verify_text_transform_plan": "文字列変換計画が現在のcellと一致するか確認する"},
+      "処理": ["現在のdocumentで計画し直して照合する"],
+      "引数": {"plan": "照合する計画"},
+      "戻り値": {"result": "古い計画ならエラー"}
+    } */
+    pub(super) fn verify_text_transform_plan(
+        &self,
+        plan: &TextTransformPlan,
+    ) -> Result<(), DocumentError> {
+        // 変更なしだったcellの後からの変化も検出するため、対象全体を再計算する
         let current = self.plan_text_transform(plan.target, plan.transform)?;
         if current.changes != plan.changes {
             return Err(DocumentError::Edit(
                 "target cells changed after the transform was planned; plan again".into(),
             ));
         }
+        Ok(())
+    }
+
+    /* {
+      "責務": {"write_text_transform_plan": "変更後の値を全件検証して一括で書き込む"},
+      "処理": ["照合済みの計画を書き込む。transactionは共通経路が管理する"],
+      "引数": {"plan": "照合済みの計画"},
+      "戻り値": {"result": "件数またはエラー"}
+    } */
+    pub(super) fn write_text_transform_plan(
+        &mut self,
+        plan: &TextTransformPlan,
+    ) -> Result<usize, DocumentError> {
         self.set_cell_values(
             plan.changes
                 .iter()

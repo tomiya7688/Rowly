@@ -14,6 +14,7 @@
 //! 複数physical sourceにまたがるlogical tableは、暗黙に行をsource間で移さず拒否する
 //! ]
 //! ```
+use super::transform_plan::CommitRequest;
 use std::cmp::Ordering;
 
 use super::{CsvDocument, DocumentError};
@@ -238,34 +239,42 @@ impl CsvDocument {
         })
     }
 
-    /// ```text
-    /// 責務: [
-    /// apply_row_order_plan: 並び替えの計画をdocumentへ原子的に適用し、1回のUndoにまとめる
-    /// ]
-    /// 処理: [
-    /// 1: 同じkeyで計画し直し、計画後に行が変わっていないか確認する
-    /// 2: 全行を新しい順に並べたtableへ置き換え、検証してから1件の履歴を記録する
-    /// ]
-    /// 引数: [
-    /// plan: plan_sort_rowsで作った計画
-    /// ]
-    /// 戻り値: [
-    /// usize: 位置が変わった行数
-    /// ]
-    /// 副作用: [
-    /// 並びが変わるなら履歴1件とdirty状態が更新される。変わらないなら何も記録しない
-    /// ]
-    /// エラー: [
-    /// DocumentError: 計画後にdocumentが変わった、またはvalidationに反する場合（何も変更しない）
-    /// ]
-    /// ```
+    /* {
+      "責務": {"apply_row_order_plan": "並び替え計画を共通経路で1回のUndoとして適用する"},
+      "処理": ["共通のcommit経路へ計画を渡す"],
+      "引数": {"plan": "適用する計画"},
+      "戻り値": {"result": "成功時の件数。古い計画や検証違反はエラー"}
+    } */
     pub fn apply_row_order_plan(&mut self, plan: &RowOrderPlan) -> Result<usize, DocumentError> {
+        self.commit_payload(CommitRequest::Sort(plan))
+    }
+
+    /* {
+      "責務": {"verify_row_order_plan": "並び替え計画が現在の行と一致するか確認する"},
+      "処理": ["現在のdocumentで計画し直して照合する"],
+      "引数": {"plan": "照合する計画"},
+      "戻り値": {"result": "古い計画ならエラー"}
+    } */
+    pub(super) fn verify_row_order_plan(&self, plan: &RowOrderPlan) -> Result<(), DocumentError> {
         let current = self.plan_sort_rows(&plan.keys)?;
         if &current != plan {
             return Err(DocumentError::Edit(
                 "rows changed after the sort was planned; plan again".into(),
             ));
         }
+        Ok(())
+    }
+
+    /* {
+      "責務": {"write_row_order_plan": "header行を残してデータ行を新しい順へ置き換える"},
+      "処理": ["照合済みの計画を書き込む。transactionは共通経路が管理する"],
+      "引数": {"plan": "照合済みの計画"},
+      "戻り値": {"result": "件数またはエラー"}
+    } */
+    pub(super) fn write_row_order_plan(
+        &mut self,
+        plan: &RowOrderPlan,
+    ) -> Result<usize, DocumentError> {
         let moved = plan.moved_count();
         if moved == 0 {
             return Ok(0);

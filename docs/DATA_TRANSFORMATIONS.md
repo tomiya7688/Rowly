@@ -62,15 +62,18 @@ Filter / Sort / formatは非破壊Viewですが、実務ではCSVそのものを
 
 ### 共通入口の実装
 
-単一の CsvDocument では `plan_transform` が操作別の計画と source 識別子・編集世代を保持します。`commit_transform` は世代と再計画を照合し、一つの transaction で確定します。Undo・Redo・外部同期でも世代は進むため、過去の計画を再利用できません。検証規則が変わった場合も再計画してください。
+単一の CsvDocument では `plan_transform` が操作別の計画、StateStamp、preview、validation、`structure_changes` を作ります。`commit_transform` は StateStamp、再計画の一致、validation を順に確認します。Undo・Redo・外部同期でも世代は進むため、過去の計画を再利用できません。
 
-既存の操作別 API は互換性のため残しています。新しい Command は共通入口を使い、既存の呼び出し元の移行は後続作業で進めます。複数 source の workspace stamp と構造変更通知は #343 と連携して拡張します。
+適用は `commit_payload` の1経路です。`apply_row_order_plan`、`apply_text_transform_plan`、`apply_duplicate_plan`、`apply_split_plan`、`apply_combine_plan`、`apply_fill_plan`（Fill・Series・形式を選んで貼り付け）も同じ経路を通ります。これらは StateStamp を持たない計画を受けるため、古い計画は内容の照合で拒否します。
+
+validation は、表と検証規則の複製へ計画を適用して求めます。`structure_changes` は `StructureEdit` の一覧で、列の分割・結合と重複除去の行削除を適用順に持ちます。
+
+次の項目は未実装です。複数 source の workspace stamp、source 別の preview 件数、構造変更の通知（#343）、`delete_filtered_rows` と `danger` フラグ。直接の行・列操作（`insert_rows` など）は計画を持たないため、この経路を通りません。
 
 ### 既存実装との関係
 
-- #312〜#315の `plan_*` と `apply_*_plan` は変更しません。`payload` として包むだけで、挙動は変えません。
-- 共通のエンベロープ型と共通commitは、#316の着手前に追加します。移行は後続Issueとして起票し、Issue番号は未採番です。
-- 移行中は、新しいCommandだけが共通経路を使います。既存の4操作は移行Issueで置き換えます。二経路が残る期間は、この節に移行状況を書きます。
+- #312〜#315の `plan_*` と `apply_*_plan` は公開APIと結果を変えず、内部の適用を共通経路へ移しました（#438）。
+- 移行は完了しており、変換の適用は1経路です。
 
 ### 依存への影響
 

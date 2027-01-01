@@ -1,7 +1,8 @@
 //! 単一 physical source の明示データ変換を同じ確定入口へ集約する。
 use super::{
-    CombinePlan, CsvDocument, DocumentError, DuplicatePlan, RowOrderPlan, SplitPlan,
-    TextTransformPlan,
+    CombinePlan, CsvDocument, DocumentError, DuplicatePlan, FillPlan, RowOrderPlan, SplitPlan,
+    TextTransformPlan, ValidationViolation,
+    calculation::StructureEdit,
     remove_duplicates::KeepPolicy,
     sort_rows::SortKey,
     text_transform::{TextTransform, TransformTarget},
@@ -52,6 +53,78 @@ pub struct TransformPreview {
     pub removed_columns: usize,
 }
 
+/* {
+  "責務": {"CommitRequest": "共通commit経路が受け取る操作別payloadの借用"},
+  "フィールド": {"Sort": "行順", "Text": "文字列変換", "RemoveDuplicates": "重複除去", "Split": "列分割", "Combine": "列結合", "Fill": "Fill/Series/貼り付け"}
+} */
+#[derive(Clone, Copy)]
+pub(super) enum CommitRequest<'a> {
+    Sort(&'a RowOrderPlan),
+    Text(&'a TextTransformPlan),
+    RemoveDuplicates(&'a DuplicatePlan),
+    Split(&'a SplitPlan),
+    Combine(&'a CombinePlan),
+    Fill(&'a FillPlan),
+}
+
+impl Payload {
+    /* {
+      "責務": {"request": "保持するpayloadを共通commit経路の入力にする"},
+      "処理": ["variantごとに借用する"],
+      "引数": {},
+      "戻り値": {"CommitRequest": "借用した入力"}
+    } */
+    fn request(&self) -> CommitRequest<'_> {
+        match self {
+            Self::Sort(p) => CommitRequest::Sort(p),
+            Self::Text(p) => CommitRequest::Text(p),
+            Self::RemoveDuplicates(p) => CommitRequest::RemoveDuplicates(p),
+            Self::Split(p) => CommitRequest::Split(p),
+            Self::Combine(p) => CommitRequest::Combine(p),
+        }
+    }
+}
+
+/* {
+  "責務": {"TransformValidation": "計画時のdry runで得た確定不可の理由"},
+  "フィールド": {"violations": "規則に違反するcell", "message": "違反cell一覧を持たない拒否理由"}
+} */
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TransformValidation {
+    pub violations: Vec<ValidationViolation>,
+    pub message: Option<String>,
+}
+
+impl TransformValidation {
+    /* {
+      "責務": {"is_valid": "確定できる計画かを返す"},
+      "処理": ["違反と拒否理由がどちらも無いか確認する"],
+      "引数": {},
+      "戻り値": {"bool": "確定できればtrue"}
+    } */
+    pub fn is_valid(&self) -> bool {
+        self.violations.is_empty() && self.message.is_none()
+    }
+
+    /* {
+      "責務": {"check": "失敗した検証結果をcommitのエラーにする"},
+      "処理": ["違反cellがあればValidationRejected、拒否理由があればEditを返す"],
+      "引数": {},
+      "戻り値": {"result": "確定可能なら空の成功"}
+    } */
+    fn check(&self) -> Result<(), DocumentError> {
+        if !self.violations.is_empty() {
+            return Err(DocumentError::ValidationRejected {
+                violations: self.violations.clone(),
+            });
+        }
+        match &self.message {
+            Some(message) => Err(DocumentError::Edit(message.clone())),
+            None => Ok(()),
+        }
+    }
+}
+
 /// 計画内容は生成後に書き換えず、確定時に再生成して照合する。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TransformPlan {
@@ -59,9 +132,29 @@ pub struct TransformPlan {
     operation: TransformOperation,
     payload: Payload,
     preview: TransformPreview,
+    validation: TransformValidation,
+    structure_changes: Vec<StructureEdit>,
 }
 
 impl TransformPlan {
+    /* {
+      "責務": {"validation": "計画時の検証結果を返す"},
+      "処理": ["保持する結果を借用する"],
+      "引数": {},
+      "戻り値": {"TransformValidation": "検証結果"}
+    } */
+    pub fn validation(&self) -> &TransformValidation {
+        &self.validation
+    }
+    /* {
+      "責務": {"structure_changes": "適用順の行・列の構造変更を返す。値や行順だけの変更では空"},
+      "処理": ["保持する一覧を借用する"],
+      "引数": {},
+      "戻り値": {"changes": "StructureEditの一覧"}
+    } */
+    pub fn structure_changes(&self) -> &[StructureEdit] {
+        &self.structure_changes
+    }
     pub fn stamp(&self) -> StateStamp {
         self.stamp
     }
@@ -74,7 +167,12 @@ impl TransformPlan {
 }
 
 impl CsvDocument {
-    /// 現在の表から変換計画を作成し、document は変更しない。
+    /* {
+      "責務": {"plan_transform": "現在の表から変換計画を作り、documentは変更しない"},
+      "処理": ["操作別plannerでpayloadとpreviewを作る", "構造変更を列挙する", "複製へdry runして検証結果を得る"],
+      "引数": {"operation": "操作の入力"},
+      "戻り値": {"result": "TransformPlan。対象が不正またはtransaction中はエラー"}
+    } */
     pub fn plan_transform(
         &self,
         operation: TransformOperation,
@@ -126,15 +224,38 @@ impl CsvDocument {
                 Payload::Combine(plan)
             }
         };
+        let structure_changes = structure_changes_of(&payload);
+        let validation = match self.scratch_copy().apply_payload(payload.request()) {
+            Ok(_) => TransformValidation {
+                violations: Vec::new(),
+                message: None,
+            },
+            Err(DocumentError::ValidationRejected { violations }) => TransformValidation {
+                violations,
+                message: None,
+            },
+            Err(DocumentError::Edit(message)) => TransformValidation {
+                violations: Vec::new(),
+                message: Some(message),
+            },
+            Err(error) => return Err(error),
+        };
         Ok(TransformPlan {
             stamp: self.transform_stamp(),
             operation,
             payload,
             preview,
+            validation,
+            structure_changes,
         })
     }
 
-    /// 世代と再計画を照合してから、操作全体を一度だけ履歴へ確定する。
+    /* {
+      "責務": {"commit_transform": "StateStamp、再計画の一致、検証を確認してから計画を確定する"},
+      "処理": ["StateStampを比較する", "再計画して一致を確認する", "検証結果を確認する", "共通経路で1回のUndoとして適用する"],
+      "引数": {"plan": "plan_transformで作った計画"},
+      "戻り値": {"result": "失敗時は正本・履歴・dirtyを変えないエラー"}
+    } */
     pub fn commit_transform(&mut self, plan: &TransformPlan) -> Result<(), DocumentError> {
         if self.transform_stamp() != plan.stamp {
             return Err(DocumentError::Edit(
@@ -147,29 +268,116 @@ impl CsvDocument {
                 "transform plan changed; plan again".into(),
             ));
         }
-        // 構造操作は既存の適用処理が自身のtransactionを管理する。
-        match &plan.payload {
-            Payload::RemoveDuplicates(p) => return self.apply_duplicate_plan(p).map(|_| ()),
-            Payload::Split(p) => return self.apply_split_plan(p).map(|_| ()),
-            Payload::Combine(p) => return self.apply_combine_plan(p),
+        plan.validation.check()?;
+        self.commit_payload(plan.payload.request()).map(|_| ())
+    }
+
+    /* {
+      "責務": {"commit_payload": "全ての計画適用が通る唯一の確定経路"},
+      "処理": ["payloadが現在のdocumentと一致するか確認する", "適用する"],
+      "引数": {"request": "操作別の計画"},
+      "戻り値": {"result": "変更件数（cell・行・列）またはエラー"}
+    } */
+    pub(super) fn commit_payload(
+        &mut self,
+        request: CommitRequest<'_>,
+    ) -> Result<usize, DocumentError> {
+        match request {
+            CommitRequest::Sort(p) => self.verify_row_order_plan(p)?,
+            CommitRequest::Text(p) => self.verify_text_transform_plan(p)?,
+            CommitRequest::RemoveDuplicates(p) => self.verify_duplicate_plan(p)?,
+            CommitRequest::Split(p) => self.verify_split_plan(p)?,
+            CommitRequest::Combine(p) => self.verify_combine_plan(p)?,
+            CommitRequest::Fill(p) => self.verify_fill_plan(p)?,
+        }
+        self.apply_payload(request)
+    }
+
+    /* {
+      "責務": {"apply_payload": "照合済みの計画を1件の履歴として書き込む"},
+      "処理": ["1回の書込みで済む操作は直接適用する", "複数段の操作はtransactionで包み、失敗時はrollbackする"],
+      "引数": {"request": "照合済みの計画"},
+      "戻り値": {"result": "変更件数またはエラー"}
+    } */
+    fn apply_payload(&mut self, request: CommitRequest<'_>) -> Result<usize, DocumentError> {
+        // 単一の書込みは原子的で、呼び出し元のtransactionにも参加できる
+        match request {
+            CommitRequest::Sort(p) => return self.write_row_order_plan(p),
+            CommitRequest::Text(p) => return self.write_text_transform_plan(p),
+            CommitRequest::Fill(p) => return self.write_fill_plan(p),
+            CommitRequest::RemoveDuplicates(p) if p.removed_count() == 0 => return Ok(0),
             _ => {}
         }
         self.begin_transaction()?;
-        let result = match &plan.payload {
-            Payload::Sort(p) => self.apply_row_order_plan(p).map(|_| ()),
-            Payload::Text(p) => self.apply_text_transform_plan(p).map(|_| ()),
-            Payload::RemoveDuplicates(_) => unreachable!(),
-            Payload::Split(_) => unreachable!(),
-            Payload::Combine(_) => unreachable!(),
+        let result = match request {
+            CommitRequest::RemoveDuplicates(p) => self.write_duplicate_plan(p),
+            CommitRequest::Split(p) => self.write_split_plan(p),
+            CommitRequest::Combine(p) => self.write_combine_plan(p),
+            CommitRequest::Sort(_) | CommitRequest::Text(_) | CommitRequest::Fill(_) => {
+                unreachable!("single-write payloads return above")
+            }
         };
         match result {
-            Ok(()) => self.commit_transaction(),
-            Err(error) => match self.rollback_transaction() {
-                Ok(()) => Err(error),
-                Err(rollback) => Err(DocumentError::Edit(format!(
-                    "{error}; rollback failed: {rollback}"
-                ))),
-            },
+            Ok(count) => {
+                self.commit_transaction()?;
+                Ok(count)
+            }
+            Err(error) => Err(match self.rollback_transaction() {
+                Ok(()) => error,
+                Err(rollback) => {
+                    DocumentError::Edit(format!("{error}; rollback also failed: {rollback}"))
+                }
+            }),
+        }
+    }
+}
+
+/* {
+  "責務": {"structure_changes_of": "payloadが行う行・列の構造変更を適用順に列挙する"},
+  "処理": ["分割・結合は列の挿入と右からの削除、重複除去は下からの行削除を返す"],
+  "引数": {"payload": "操作別の計画"},
+  "戻り値": {"changes": "構造変更の一覧"}
+} */
+fn structure_changes_of(payload: &Payload) -> Vec<StructureEdit> {
+    match payload {
+        Payload::Sort(_) | Payload::Text(_) => Vec::new(),
+        Payload::RemoveDuplicates(p) => p
+            .removed()
+            .iter()
+            .rev()
+            .map(|entry| StructureEdit::DeleteRows {
+                index: entry.row,
+                count: 1,
+            })
+            .collect(),
+        Payload::Split(p) => {
+            let mut changes = vec![StructureEdit::InsertColumns {
+                index: p.column + 1,
+                count: p.headers.len(),
+            }];
+            if !p.keep_source {
+                changes.push(StructureEdit::DeleteColumns {
+                    index: p.column,
+                    count: 1,
+                });
+            }
+            changes
+        }
+        Payload::Combine(p) => {
+            let mut changes = vec![StructureEdit::InsertColumns {
+                index: p.columns.iter().copied().max().unwrap_or(0) + 1,
+                count: 1,
+            }];
+            if !p.keep_sources {
+                let mut columns = p.columns.clone();
+                columns.sort_unstable_by(|a, b| b.cmp(a));
+                changes.extend(
+                    columns
+                        .into_iter()
+                        .map(|index| StructureEdit::DeleteColumns { index, count: 1 }),
+                );
+            }
+            changes
         }
     }
 }
@@ -177,6 +385,7 @@ impl CsvDocument {
 #[cfg(test)]
 mod tests {
     use super::super::text_transform::TrimMode;
+    use super::super::{ValidationRule, ValidationTarget};
     use super::*;
 
     fn document() -> CsvDocument {
@@ -270,5 +479,76 @@ mod tests {
         assert_eq!(doc.undo_history().len(), 1);
         doc.undo().unwrap();
         assert_eq!(doc.cell(1, 0), Some(" a "));
+    }
+
+    #[test]
+    fn invalid_plan_reports_validation_and_changes_nothing() {
+        let mut doc = document();
+        doc.set_validation_rule(
+            ValidationTarget::Header("name".into()),
+            ValidationRule::AllowedValues(vec![" a ".into(), " b ".into()]),
+        )
+        .unwrap();
+        let plan = doc
+            .plan_transform(TransformOperation::Text(
+                TransformTarget::Column(0),
+                TextTransform::Trim(TrimMode::Both),
+            ))
+            .unwrap();
+        assert!(!plan.validation().is_valid());
+        assert!(matches!(
+            doc.commit_transform(&plan),
+            Err(DocumentError::ValidationRejected { .. })
+        ));
+        // 規則の設定自体が1件の履歴になるため、件数が増えないことを確認する
+        assert_eq!(doc.undo_history().len(), 1);
+        assert_eq!(doc.cell(1, 0), Some(" a "));
+    }
+
+    #[test]
+    fn structure_changes_list_column_edits_only_for_reshapes() {
+        let doc = document();
+        let split = doc
+            .plan_transform(TransformOperation::Split {
+                column: 0,
+                delimiter: " ".into(),
+                headers: vec!["x".into(), "y".into()],
+                keep_source: false,
+            })
+            .unwrap();
+        assert_eq!(
+            split.structure_changes(),
+            [
+                StructureEdit::InsertColumns { index: 1, count: 2 },
+                StructureEdit::DeleteColumns { index: 0, count: 1 },
+            ]
+        );
+        let text = doc
+            .plan_transform(TransformOperation::Text(
+                TransformTarget::Column(0),
+                TextTransform::Trim(TrimMode::Both),
+            ))
+            .unwrap();
+        assert!(text.structure_changes().is_empty());
+    }
+
+    #[test]
+    fn apply_functions_record_the_same_history_as_commit_transform() {
+        let operation = TransformOperation::Text(
+            TransformTarget::Column(0),
+            TextTransform::Trim(TrimMode::Both),
+        );
+        let mut committed = document();
+        let plan = committed.plan_transform(operation).unwrap();
+        committed.commit_transform(&plan).unwrap();
+        let mut applied = document();
+        let plan = applied
+            .plan_text_transform(
+                TransformTarget::Column(0),
+                TextTransform::Trim(TrimMode::Both),
+            )
+            .unwrap();
+        applied.apply_text_transform_plan(&plan).unwrap();
+        assert_eq!(committed.undo_history(), applied.undo_history());
     }
 }

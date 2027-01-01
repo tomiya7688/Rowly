@@ -12,6 +12,7 @@
 //! 1つのCsvDocumentは1つのphysical sourceなので、source間の行は比較しない。複数sourceを跨ぐ重複除去は別の明示policyが必要で、ここでは扱わない
 //! ]
 //! ```
+use super::transform_plan::CommitRequest;
 use std::collections::HashMap;
 
 use super::{CsvDocument, DocumentError};
@@ -214,51 +215,45 @@ impl CsvDocument {
         }
     }
 
-    /// ```text
-    /// 責務: [
-    /// apply_duplicate_plan: 重複除去の計画をdocumentへ原子的に適用し、1回のUndoにまとめる
-    /// ]
-    /// 処理: [
-    /// 1: 計画と同じ条件で計画し直し、削除行と内容が一致するか確認する
-    /// 2: transactionを開始し、行番号の大きい方から1行ずつ削除する
-    /// 3: 途中で失敗したらrollbackして何も変えず、成功したらcommitする
-    /// ]
-    /// 引数: [
-    /// plan: plan_remove_duplicatesで作った計画
-    /// ]
-    /// 戻り値: [
-    /// usize: 削除した行数
-    /// ]
-    /// 副作用: [
-    /// 削除があれば履歴1件とdirty状態が更新される。削除0件なら何も記録しない
-    /// ]
-    /// エラー: [
-    /// DocumentError: 計画後にdocumentが変わった、transactionが既に開始されている、または削除に失敗した場合（何も変更しない）
-    /// ]
-    /// ```
+    /* {
+      "責務": {"apply_duplicate_plan": "重複除去計画を共通経路で1回のUndoとして適用する"},
+      "処理": ["共通のcommit経路へ計画を渡す"],
+      "引数": {"plan": "適用する計画"},
+      "戻り値": {"result": "成功時の件数。古い計画や検証違反はエラー"}
+    } */
     pub fn apply_duplicate_plan(&mut self, plan: &DuplicatePlan) -> Result<usize, DocumentError> {
+        self.commit_payload(CommitRequest::RemoveDuplicates(plan))
+    }
+
+    /* {
+      "責務": {"verify_duplicate_plan": "重複除去計画が現在の行と一致するか確認する"},
+      "処理": ["現在のdocumentで計画し直して照合する"],
+      "引数": {"plan": "照合する計画"},
+      "戻り値": {"result": "古い計画ならエラー"}
+    } */
+    pub(super) fn verify_duplicate_plan(&self, plan: &DuplicatePlan) -> Result<(), DocumentError> {
         let current = self.plan_remove_duplicates(&plan.key_columns, plan.policy)?;
         if &current != plan {
             return Err(DocumentError::Edit(
                 "rows changed after duplicates were planned; plan again".into(),
             ));
         }
-        if plan.removed.is_empty() {
-            return Ok(0);
-        }
-        self.begin_transaction()?;
+        Ok(())
+    }
+
+    /* {
+      "責務": {"write_duplicate_plan": "行番号の大きい方から重複行を削除する"},
+      "処理": ["照合済みの計画を書き込む。transactionは共通経路が管理する"],
+      "引数": {"plan": "照合済みの計画"},
+      "戻り値": {"result": "件数またはエラー"}
+    } */
+    pub(super) fn write_duplicate_plan(
+        &mut self,
+        plan: &DuplicatePlan,
+    ) -> Result<usize, DocumentError> {
         for entry in plan.removed.iter().rev() {
-            if let Err(error) = self.delete_rows(entry.row, 1) {
-                // rollbackも失敗した場合は、元の削除エラーを失わずに両方を伝える
-                return Err(match self.rollback_transaction() {
-                    Ok(()) => error,
-                    Err(rollback) => {
-                        DocumentError::Edit(format!("{error}; rollback also failed: {rollback}"))
-                    }
-                });
-            }
+            self.delete_rows(entry.row, 1)?;
         }
-        self.commit_transaction()?;
         Ok(plan.removed_count())
     }
 

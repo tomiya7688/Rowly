@@ -119,6 +119,18 @@ pub enum ExternalStructureConflict {
 }
 
 impl CsvDocument {
+    /* {
+      "責務": {"scratch_copy": "検証のdry runに使う、現在の表と検証規則だけの複製を作る"},
+      "処理": ["表を未保存documentへ写し、検証規則を引き継ぐ"],
+      "引数": {},
+      "戻り値": {"CsvDocument": "元のdocumentに影響しない複製"}
+    } */
+    pub(super) fn scratch_copy(&self) -> Self {
+        let mut copy = Self::new_unassigned(self.table.rows().to_vec());
+        copy.validation_rules = self.validation_rules.clone();
+        copy
+    }
+
     /// 単一sourceの計画を現在のdocumentと編集世代に結び付ける。
     pub fn transform_stamp(&self) -> super::transform_plan::StateStamp {
         super::transform_plan::StateStamp {

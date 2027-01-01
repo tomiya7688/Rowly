@@ -13,6 +13,8 @@ mod calculation_panel;
 mod clipboard;
 #[path = "gui/command_bar.rs"]
 mod command_bar;
+#[path = "gui/discard_flow.rs"]
+mod discard_flow;
 #[path = "gui/document_actions.rs"]
 mod document_actions;
 #[path = "gui/document_editor.rs"]

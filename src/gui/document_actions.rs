@@ -2,10 +2,10 @@ use eframe::egui;
 use std::path::PathBuf;
 
 use crate::process::calculation::CalculationEngine;
-use crate::process::transition_guard::TransitionDecision;
 
 use crate::project::SourceKind;
 
+use super::discard_flow::DiscardNext;
 use super::{CellRef, CsvDocument, CsvFileWatcher, ProjectSession, RowlyApp, StatusMessage};
 
 impl RowlyApp {
@@ -199,10 +199,10 @@ impl RowlyApp {
     }
 
     // {
-    //   責務: [open_project_source: project内のsourceを切り替え、計算規則とCSVを再読込する。]
-    //   処理: [Transition Guardで未保存変更を検査し、ProjectSessionからdocumentとCalculationEngineを復元する。]
-    //   引数: [source_id: 開くsource ID。 previous_source_id: 失敗時に戻すsource ID。 ctx: watcher通知用context。]
-    //   戻り値: [(): 成功時にsourceを置換し、失敗時は現在のsourceを保つ。]
+    //   責務: [open_project_source: source切替の要求を共通の破棄確認へ通す。]
+    //   処理: [選択表示を切替前へ戻し、確認が済んでから読み込む。]
+    //   引数: [source_id: 開くsource ID。 previous_source_id: 現在開いているsource ID。 ctx: watcher通知用context。]
+    //   戻り値: [(): 未保存の作業があれば確認画面を開き、無ければsourceを置換する。]
     // }
     pub(super) fn open_project_source(
         &mut self,
@@ -210,19 +210,17 @@ impl RowlyApp {
         previous_source_id: Option<&str>,
         ctx: &egui::Context,
     ) {
-        // 未保存判定はTransition Guardへ任せる
-        if self.discard_decision()
-            == TransitionDecision::Blocked(crate::process::transition_guard::BlockReason::Conflicts)
-        {
-            self.set_status("blocked.conflicts", &[]);
-            self.project_source_id = previous_source_id.map(str::to_owned);
-            return;
-        }
-        if self.discard_decision() != TransitionDecision::Clean {
-            self.set_status("project.save_before_switch", &[]);
-            self.project_source_id = previous_source_id.map(str::to_owned);
-            return;
-        }
+        self.project_source_id = previous_source_id.map(str::to_owned);
+        self.request_discard(ctx, DiscardNext::Source(source_id.to_owned()));
+    }
+
+    // {
+    //   責務: [load_project_source: project内のsourceの計算規則とCSVを読み込んで置き換える。]
+    //   処理: [ProjectSessionからdocumentとCalculationEngineを復元し、成功時だけ画面状態を置き換える。]
+    //   引数: [source_id: 開くsource ID。 ctx: watcher通知用context。]
+    //   戻り値: [(): 成功時にsourceを置換し、失敗時は現在のsourceを保つ。]
+    // }
+    pub(super) fn load_project_source(&mut self, source_id: &str, ctx: &egui::Context) {
         let opened = self
             .project_session
             .as_ref()
@@ -249,6 +247,7 @@ impl RowlyApp {
                     self.view_layout = Default::default();
                     self.file_watcher = watcher.ok();
                     self.calculation_engine = calculation_engine;
+                    self.project_source_id = Some(source_id.to_owned());
                     self.calculation_bindings_dirty = false;
                     self.calculation_editor_target = None;
                     self.selection = CellRef::new(0, 0);
@@ -260,13 +259,9 @@ impl RowlyApp {
                 }
                 Err(error) => {
                     self.set_status("error.open_failed", &[("error", &error.to_string())]);
-                    self.project_source_id = previous_source_id.map(str::to_owned);
                 }
             },
-            Err(error) => {
-                self.status = error;
-                self.project_source_id = previous_source_id.map(str::to_owned);
-            }
+            Err(error) => self.status = error,
         }
     }
 }

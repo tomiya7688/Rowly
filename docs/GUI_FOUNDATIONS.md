@@ -32,9 +32,9 @@ View/Edit/Codeの3モード、eguiのCSV Spreadsheet Grid、有限範囲の選�
 | Alt KeyTips | `src/gui/keytips.rs` がAlt単独押下・Alt押下中の入力、次のlabelの一覧表示、階層移動、Esc/Alt終了、`core_command_definitions()` の全操作の実行を行います。 | menu上への重ね描き、未登録の操作(計算、モード切替、言語)の経路、`Alt → K`。実OSでの操作確認。 |
 | ショートカット一覧 | なし。 | Registryから生成する一覧画面。 |
 | 到達性の検証 | `tests/gui_command_registry.rs` が登録時の衝突を確認。 | 実GUI由来のCommandを網羅する検証と、CI専用step。`docs/CI.md` に方針はありますが、`.github/workflows/ci.yml` に該当stepはありません。 |
-| 日本語フォント | なし。`Cargo.toml` の `eframe` は `default_fonts` のみで、`src/` にフォント登録処理はありません。 | 日本語フォントの同梱と登録(#230)。 |
+| 日本語フォント | `src/gui/fonts.rs` が同梱の Noto Sans CJK JP Regular を `Proportional` と `Monospace` の後ろに登録します。両系統の字形テストがあります。Linux(Xvfb)の実画面で、初期画面、表、テキスト、ヘルプの日本語表示を確認しています。 | Windows の実画面の確認。等幅の日本語フォントは同梱していません。 |
 
-menuの表示名は現状 `File`・`Edit`・`Formulas`・`View`・`Help` の英語です。日本語名への変更は、フォント修正(#230)の後に#113で行います。
+menuの表示名は現状 `File`・`Edit`・`Formulas`・`View`・`Help` の英語です。日本語名への変更は、#113で扱います。
 
 ## 設計方針
 
@@ -184,7 +184,7 @@ CLI、DSL、Luauには、このGUIの土台に固有の入口はありません�
 
 ## 未決事項
 
-1. **日本語フォントの選定。** 選択肢: (a) Noto Sans JPと等幅CJKフォントの2種を同梱、(b) 1種で両系統を兼ねる、(c) BIZ UDゴシック系。推奨は(a)です。理由は、表の桁揃えに等幅が必要で、同梱サイズより読みやすさを優先できるためです。いずれもライセンス本文を確認してから同梱してください。
+1. **日本語フォントの選定。** 選択肢: (a) Noto Sans JPと等幅CJKフォントの2種を同梱、(b) 1種で両系統を兼ねる、(c) BIZ UDゴシック系。推奨は(a)です。理由は、表の桁揃えに等幅が必要で、同梱サイズより読みやすさを優先できるためです。いずれもライセンス本文を確認してから同梱してください。#230の実装は(b)のNoto Sans CJK JP Regular(OFL 1.1)を採用しました。1ファイルで日本語が欠けず、配布サイズの増加を抑えられるためです。
 2. **Altの単独押下の検出方法。** 選択肢: (a) eguiの `Modifiers::alt` の押下と離上を自前で追う、(b) OSのmenu mnemonicに任せる。推奨は(a)です。理由は、#113が「OSネイティブmenuへの全面依存」を非対象にしており、OSごとの差を避けられるためです。WindowsでAlt離上がシステムmenuを起動しないかは、実機で確認が必要です。
 3. **モード切替のtop-level label。** 選択肢: (a) `V`(表示)の下に集約、(b) 専用の `M`。推奨は(a)です。理由は、Issue #113の例が `V` を表示としているためです。最終のlabelは、Registryの衝突検証で確定してください。
 4. **行・列選択のキー。** 選択肢: (a) Shift+Space/Ctrl+Space(Excel互換)、(b) 別キー。推奨は(a)です。理由は、#110が「Windowsの一般的なSpreadsheet慣習を優先」としているためです。日本語IMEが有効なとき、Ctrl+Spaceと衝突しないかを確認してください。

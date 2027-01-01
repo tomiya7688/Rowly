@@ -33,6 +33,7 @@ pub mod print_layout;
 pub mod profile;
 pub mod remove_duplicates;
 pub mod replace;
+pub mod search;
 pub mod sort_rows;
 pub mod text_transform;
 pub mod transform_plan;
@@ -67,6 +68,10 @@ pub use profile::{
 };
 pub use remove_duplicates::{DuplicatePlan, KeepPolicy, RemovedRow};
 pub use replace::{MatchMode, ReplacePlan, ReplaceRequest, ReplaceScope};
+pub use search::{
+    SearchError, SearchPattern, SearchQuery, SearchResult, SearchResults, SearchScope, SearchStamp,
+    SearchValueKind, SourceIdentity,
+};
 pub use sort_rows::{RowOrderPlan, SortDirection, SortKey, SortKind, reject_multi_source};
 pub use text_transform::{
     CaseMode, PlannedChange, TextTransform, TextTransformPlan, TransformTarget, TrimMode,

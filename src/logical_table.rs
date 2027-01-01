@@ -263,6 +263,30 @@ impl LogicalProject {
 }
 
 impl LogicalTable {
+    /* {
+      "責務": {"from_rows_for_test": "testで行と表示順を直接指定した論理tableを作る"},
+      "処理": ["source一覧と履歴を空にして組み立てる"],
+      "引数": {"schema": "header", "rows": "論理行", "display_order": "表示順"},
+      "戻り値": {"LogicalTable": "testの入力"}
+    } */
+    #[cfg(test)]
+    pub(crate) fn from_rows_for_test(
+        schema: Vec<String>,
+        rows: Vec<LogicalRow>,
+        display_order: Vec<usize>,
+    ) -> Self {
+        Self {
+            schema,
+            source_ids: Vec::new(),
+            source_files: Vec::new(),
+            default_write_target: None,
+            display_order,
+            rows,
+            move_undo: Vec::new(),
+            move_redo: Vec::new(),
+        }
+    }
+
     /// ```text
     /// 責務: [set_default_write_target: 行追加時にsource idを省略した場合の書き込み先を設定する]
     /// 処理: [tableに含まれるsource idだけをdefault_write_targetへ保存する]

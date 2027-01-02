@@ -11,7 +11,7 @@ use thiserror::Error;
 use zip::ZipArchive;
 
 mod pack;
-pub use pack::pack_project;
+pub use pack::{pack_project, pack_project_replacing};
 
 /// ```text
 /// 責務: [

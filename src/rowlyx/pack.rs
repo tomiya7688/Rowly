@@ -8,6 +8,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use tempfile::TempPath;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use super::{
@@ -17,20 +18,51 @@ use crate::data::replace_file;
 use crate::project::{RowlyProject, SourceKind, resolve_project_reference};
 
 /// ```text
-/// 責務: [pack_project: project manifestと内部参照fileをZIP互換の.rowlyxへpackする]
-/// 処理: [出力拡張子を検査し、内部referenceの収集後に出力先との衝突を検査してから、一時archiveを検証して置換する]
-/// 引数: [project_file: pack対象の.rwprj, archive_file: 生成する.rowlyx path]
+/// 責務: [pack_project: project manifestと内部参照fileを、既存fileを置き換えずに.rowlyxへpackする]
+/// 処理: [置換を許可せずにpack_project_innerを呼ぶ]
+/// 引数: [project_file: pack対象の.rwprj, archive_file: 新規に生成する.rowlyx path]
 /// 戻り値: [(): archive保存成功時に値を返さない]
-/// 副作用: [一時archiveを作成し、成功時にarchive_fileを置換する]
-/// エラー: [RowlyxError: manifest、reference、file IO、archive作成または検証の失敗]
-/// 補足: [出力先は拡張子.rowlyxに限り、収録対象fileと同一の出力先は拒否する。absolute referenceとcanonical pathがproject root外へ解決されるreferenceはpackしない]
+/// 副作用: [一時archiveを作成し、成功時にarchive_fileを新規作成する]
+/// エラー: [RowlyxError: 出力先が既に存在する、manifest、reference、file IO、archive作成または検証の失敗]
+/// 補足: [既存の出力先を置き換えるには、利用者の明示操作を受けた呼び出し元がpack_project_replacingを使う]
 /// ```
 pub fn pack_project(
     project_file: impl AsRef<Path>,
     archive_file: impl AsRef<Path>,
 ) -> Result<(), RowlyxError> {
-    let project_file = project_file.as_ref();
-    let archive_file = archive_file.as_ref();
+    pack_project_inner(project_file.as_ref(), archive_file.as_ref(), false)
+}
+
+/// ```text
+/// 責務: [pack_project_replacing: 利用者の明示操作に基づき、既存の出力先を置き換えてpackする]
+/// 処理: [置換を許可してpack_project_innerを呼ぶ]
+/// 引数: [project_file: pack対象の.rwprj, archive_file: 生成または置換する.rowlyx path]
+/// 戻り値: [(): archive保存成功時に値を返さない]
+/// 副作用: [一時archiveを作成し、成功時にarchive_fileを置換する]
+/// エラー: [RowlyxError: manifest、reference、file IO、archive作成または検証の失敗]
+/// 補足: [置換を許可しても、project manifestや収録対象fileと同一の出力先は拒否する]
+/// ```
+pub fn pack_project_replacing(
+    project_file: impl AsRef<Path>,
+    archive_file: impl AsRef<Path>,
+) -> Result<(), RowlyxError> {
+    pack_project_inner(project_file.as_ref(), archive_file.as_ref(), true)
+}
+
+// {
+//   責務: [pack_project_inner: project manifestと内部参照fileをZIP互換の.rowlyxへpackする]
+//   処理: [出力拡張子を検査し、内部referenceの収集後に出力先との衝突と既存有無を検査してから、一時archiveを検証して確定する]
+//   引数: [project_file: pack対象の.rwprj, archive_file: 生成する.rowlyx path, replace: 既存の出力先の置換を許可するか]
+//   戻り値: [(): archive保存成功時に値を返さない]
+//   副作用: [一時archiveを作成し、成功時にarchive_fileを作成または置換する]
+//   エラー: [RowlyxError: manifest、reference、file IO、archive作成または検証の失敗、置換不許可時の出力先の存在]
+//   補足: [出力先は拡張子.rowlyxに限り、収録対象fileと同一の出力先は拒否する。absolute referenceとcanonical pathがproject root外へ解決されるreferenceはpackしない]
+// }
+fn pack_project_inner(
+    project_file: &Path,
+    archive_file: &Path,
+    replace: bool,
+) -> Result<(), RowlyxError> {
     // manifestやCSVを出力先に指定する誤りを防ぐため、.rowlyx以外は受け付けない。
     if !archive_file
         .extension()
@@ -166,6 +198,15 @@ pub fn pack_project(
     // directory走査で集めたfileも含め、全entryを出力先と照合する。
     reject_output_collision(&root, &entries, &archive_target)?;
 
+    // 置換不許可なら書き出し前に拒否する。dangling symlinkも既存の出力先として扱う。
+    if !replace {
+        match fs::symlink_metadata(archive_file) {
+            Ok(_) => return Err(output_exists(archive_file)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(io_error(archive_file, error)),
+        }
+    }
+
     let temporary = create_temporary_archive(archive_file)?;
     let result = (|| {
         let output = File::create(&temporary).map_err(|error| io_error(&temporary, error))?;
@@ -185,13 +226,38 @@ pub fn pack_project(
         }
         zip.finish().map_err(zip_error)?;
         RowlyxArchive::open(&temporary)?;
-        replace_file(&temporary, archive_file).map_err(|error| io_error(archive_file, error))?;
+        if replace {
+            replace_file(&temporary, archive_file)
+                .map_err(|error| io_error(archive_file, error))?;
+        } else {
+            // 事前検査の後に作られた出力先も置き換えないよう、上書きしない確定操作を使う。
+            TempPath::try_from_path(&temporary)
+                .map_err(|error| io_error(&temporary, error))?
+                .persist_noclobber(archive_file)
+                .map_err(|error| {
+                    if error.error.kind() == io::ErrorKind::AlreadyExists {
+                        output_exists(archive_file)
+                    } else {
+                        io_error(archive_file, error.error)
+                    }
+                })?;
+        }
         Ok(())
     })();
     if result.is_err() {
         let _ = fs::remove_file(&temporary);
     }
     result
+}
+
+// {
+//   責務: [output_exists: 出力先が既に存在することを表すerrorを作る]
+//   処理: [出力先pathを含むmessageのInvalidReferenceを組み立てる]
+//   引数: [path: 既に存在する出力先]
+//   戻り値: [RowlyxError: InvalidReference]
+// }
+fn output_exists(path: &Path) -> RowlyxError {
+    RowlyxError::InvalidReference(format!("archive output already exists: {}", path.display()))
 }
 
 // {

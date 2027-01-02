@@ -320,7 +320,7 @@ fn data_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
 //   処理: [検索はTable EditorとViewer、置換はTable Editorだけに限り、shortcutとAlt経路を設定する。],
 //   引数: [],
 //   戻り値: [Vec<CommandDefinition<CoreCommand>>: 6定義。],
-//   補足: [macOSの置換shortcutはCmd+HがOSの予約keyのため未決定で、割り当てない。]
+//   補足: [macOSの置換shortcutはCmd+Option+Fに割り当てる。Windows・LinuxはCtrl+Hのまま。]
 // }
 fn search_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
     let focuses: &[CommandFocus] = &[CommandFocus::Workspace, CommandFocus::TextInput];
@@ -354,7 +354,10 @@ fn search_command_definitions() -> Vec<CommandDefinition<CoreCommand>> {
         }
     };
     let replace_shortcuts = if cfg!(target_os = "macos") {
-        vec![]
+        vec![KeyboardShortcut::new(
+            Modifiers::COMMAND | Modifiers::ALT,
+            Key::F,
+        )]
     } else {
         vec![KeyboardShortcut::new(Modifiers::COMMAND, Key::H)]
     };
@@ -635,6 +638,31 @@ mod key_hint_tests {
         assert_eq!(ja.name, "CSVを開く");
         assert_ne!(ja.name, en.name);
         assert_eq!(ja.category, "ファイル");
+    }
+
+    // {
+    //   責務: [replace.openのshortcutが実行環境のOSに応じた割り当てになることを確認する。],
+    //   処理: [search_command_definitionsからreplace.openの定義を取り出し、cfgに応じた期待値と比較する。],
+    //   引数: [],
+    //   戻り値: [なし。],
+    //   補足: [macOSはCmd+Option+F、それ以外はCtrl+H（Modifiers::COMMANDで表す）。]
+    // }
+    #[test]
+    fn replace_open_shortcut_follows_os() {
+        let definitions = search_command_definitions();
+        let replace = definitions
+            .iter()
+            .find(|definition| definition.action == CoreCommand::ReplaceOpen)
+            .expect("replace.open の定義が必要");
+        let expected = if cfg!(target_os = "macos") {
+            vec![KeyboardShortcut::new(
+                Modifiers::COMMAND | Modifiers::ALT,
+                Key::F,
+            )]
+        } else {
+            vec![KeyboardShortcut::new(Modifiers::COMMAND, Key::H)]
+        };
+        assert_eq!(replace.shortcuts, expected);
     }
 
     #[test]

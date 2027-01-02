@@ -303,6 +303,10 @@ project sourceのSave Asは、project外ならExport（コピーを書くだけ�
 
 explicit OVERWRITE / confirmation等の明示操作を要求します。
 
+Packの低レベルAPI（`pack_project`）は、出力先が既に存在する場合に拒否します。収録対象でない既存の `.rowlyx` も、既存のfileも、暗黙には置き換えません。既存の出力先を置き換えるのは、利用者の明示操作を受けた呼び出し元だけです。その場合は置換専用のAPI（`pack_project_replacing`）を使います。
+
+ProjectSessionのpackage Saveは、managed workspaceをfinal archiveへcommitする正式なSave operationなので、既存のfinal archiveを置き換えるために置換専用APIを使います。これは利用者の明示的なSaveとして扱い、暗黙のPackとは区別します。
+
 ### 入力先との同一実体
 
 Export / Pack outputがinput集合とaliasする場合、overwrite許可があっても拒否します。

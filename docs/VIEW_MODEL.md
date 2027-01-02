@@ -210,7 +210,9 @@ Viewer（`src/gui/view_grid.rs`、`src/gui/view_layout.rs`）は、レイアウ�
 
 - 範囲選択、上下キーの移動、コピー、Sort、Filter。固定行がSortとFilterを受けない規則は、これらを実装するときに適用します。
 - Projectへのレイアウトの保存と読込。現在はProjectでもsession-onlyです。
-- Viewモードへ切り替えるCommand ID。現在は`表示`メニューの「ビューアー」から切り替えます。
+- Viewモードへ切り替えるCommandは`mode.view`です。Alt経路は`V → V`（表示メニューの「ビューアー」と同じ）です。Editへは`mode.edit`（`V → E`）、Codeへは`mode.code`（`V → C`）を使います。いずれも専用のCtrlショートカットは割り当てません。
+- 切替のCommandは、Viewモードの表示先だけを変えます。CSVも、レイアウトも、Filter・Sortも変えません。
+- 切替のAlt経路は登録時の衝突検証の対象です。`V → V`がviewの他のCommandと重なる場合は、切替の経路だけを調整し、IDは変えません。
 
 受け入れ確認は次のとおりです。
 

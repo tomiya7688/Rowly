@@ -226,7 +226,7 @@ previewは古いStateStampに対して作られた場合、確定時に再検査
 | `search.open` | Ctrl+F | E → F | Edit、View | CSVあり |
 | `search.next` | F3 | E → N | Edit、View | CSVあり |
 | `search.previous` | Shift+F3 | E → B | Edit、View | CSVあり |
-| `replace.open` | Ctrl+H | E → C | Edit | CSVあり、未適用CSV textなし |
+| `replace.open` | Ctrl+H（macOSはCmd+Option+F） | E → C | Edit | CSVあり、未適用CSV textなし |
 | `replace.one` | なし | E → O | Edit | 同上 |
 | `replace.all` | なし | E → A | Edit | 同上 |
 
@@ -237,7 +237,8 @@ previewは古いStateStampに対して作られた場合、確定時に再検査
 - `replace.one` は、現在の結果が無い場合は次の結果へ移動するだけで、書き込みません。パネルが閉じている場合はパネルを開きます。
 - `replace.all` はpreviewを開くまでを行います。確定はpreviewのボタンです。
 - 範囲などの設定、閉じる、previewの確定と取り消しはパネルの部品です。Tab、Enter、Escで操作します。
-- macOSでは論理CommandをCmdへ対応させますが、Cmd+HはOSの予約キーです。macOSの置換ショートカットは未解決事項です。
+- macOSでは論理CommandをCmdへ対応させますが、Cmd+HはOSの予約キーです（アプリを隠す操作）。そのため、macOSの`replace.open`は Cmd+Option+F に割り当てます。macOSの多くの編集ソフトで「検索と置換」に使われる慣例に合わせるためです。Windows・Linuxの Ctrl+H は変えません。
+- Cmd+Option+Fは`search.open`（Cmd+F）と別の押下なので、登録時の衝突検証で重ならないことを確認します。Alt KeyTipsの経路（E → C）は変わりません。
 
 ### 依存と実装順
 
@@ -291,7 +292,7 @@ Replace Allはscope全体で1操作です。
 - header変更の有無は `ReplacePlan::changes_header` で返します。通知の接続は未実装です。
 - 未実装: logical table全体（複数source。#243 待ち）、正規表現、Viewの変更検知。
 
-GUI（#259）は `src/gui/search_panel.rs` にあります。「見出し行も置換」がオフの間は、検索も見出し行を対象にしません。macOSの置換ショートカットは未決定のため、割り当てていません。
+GUI（#259）は `src/gui/search_panel.rs` にあります。「見出し行も置換」がオフの間は、検索も見出し行を対象にしません。macOSの置換ショートカットは Cmd+Option+F です（上記の Command 表を正とします）。
 
 検索core（#257）は `src/process/search.rs` にあります。照合は置換と同じ関数を使います。
 

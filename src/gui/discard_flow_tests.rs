@@ -190,3 +190,77 @@ fn save_continues_only_on_success() {
     );
     assert!(app.document.as_ref().is_some_and(CsvDocument::is_dirty));
 }
+
+// {
+//   "責務": { "close_frame": "閉じる要求を含むframeを1回実行する" },
+//   "処理": ["viewportのCloseイベントを入力してrequest_closeを呼ぶ", "送られたviewport命令を取り出す"],
+//   "引数": { "ctx": "egui context", "app": "画面状態" },
+//   "戻り値": { "commands": "frame内で送られた命令" }
+// }
+fn close_frame(ctx: &egui::Context, app: &mut RowlyApp) -> Vec<egui::ViewportCommand> {
+    let mut input = egui::RawInput::default();
+    input
+        .viewports
+        .entry(egui::ViewportId::ROOT)
+        .or_default()
+        .events
+        .push(egui::ViewportEvent::Close);
+    let mut output = ctx.run(input, |ctx| app.request_close(ctx));
+    output
+        .viewport_output
+        .remove(&egui::ViewportId::ROOT)
+        .map(|viewport| viewport.commands)
+        .unwrap_or_default()
+}
+
+// {
+//   "責務": { "close_confirms_only_when_dirty": "閉じる要求が未保存時だけ取り消され、破棄を選ぶと閉じることを確かめる" },
+//   "処理": ["未保存なしでは取り消さない", "未保存では取り消して確認画面を開く", "破棄を選ぶと閉じる命令を送り、次の要求を通す"],
+//   "引数": {},
+//   "戻り値": []
+// }
+#[test]
+fn close_confirms_only_when_dirty() {
+    let directory = tempfile::tempdir().expect("tempdir");
+    let csv = directory.path().join("a.csv");
+    std::fs::write(&csv, "x\n1\n").expect("write");
+
+    let ctx = egui::Context::default();
+    let mut app = open_app(&csv);
+    assert!(close_frame(&ctx, &mut app).is_empty());
+    assert!(app.file_dialog.is_none());
+
+    for kind in ["csv", "code", "inline", "calculation"] {
+        let ctx = egui::Context::default();
+        let mut app = open_app(&csv);
+        dirtied(&mut app, kind);
+        assert_eq!(
+            close_frame(&ctx, &mut app),
+            [egui::ViewportCommand::CancelClose],
+            "{kind}"
+        );
+        assert!(
+            matches!(
+                app.file_dialog,
+                Some(FileDialog::Discard {
+                    next: DiscardNext::Quit,
+                    ..
+                })
+            ),
+            "{kind}"
+        );
+        assert!(!app.allow_close);
+
+        app.file_dialog = None;
+        let mut output = ctx.run(egui::RawInput::default(), |ctx| {
+            app.continue_after_discard(ctx, DiscardNext::Quit, true);
+        });
+        let commands = output
+            .viewport_output
+            .remove(&egui::ViewportId::ROOT)
+            .map(|viewport| viewport.commands);
+        assert_eq!(commands, Some(vec![egui::ViewportCommand::Close]), "{kind}");
+        assert!(close_frame(&ctx, &mut app).is_empty(), "{kind}");
+        assert!(app.file_dialog.is_none(), "{kind}");
+    }
+}

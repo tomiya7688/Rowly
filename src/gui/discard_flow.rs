@@ -12,7 +12,7 @@ use super::{CsvDocument, ProjectSession, RowlyApp};
 
 // {
 //   "責務": { "DiscardNext": "破棄の確認後に続ける操作を表す" },
-//   "フィールド": { "NewCsv": "新規作成画面を開く", "NewProject": "新規Project画面を開く", "Open": "path欄のfileを開く", "Source": "Projectの指定sourceへ切り替える" }
+//   "フィールド": { "NewCsv": "新規作成画面を開く", "NewProject": "新規Project画面を開く", "Open": "path欄のfileを開く", "Source": "Projectの指定sourceへ切り替える", "Quit": "ウィンドウを閉じる" }
 // }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum DiscardNext {
@@ -20,6 +20,7 @@ pub(super) enum DiscardNext {
     NewProject,
     Open,
     Source(String),
+    Quit,
 }
 
 impl RowlyApp {
@@ -74,8 +75,34 @@ impl RowlyApp {
     }
 
     // {
+    //   "責務": { "request_close": "ウィンドウを閉じる要求をGuardで判定し、作業を失う場合は閉じさせない" },
+    //   "処理": ["閉じる要求がないか、閉じることを許可済みなら何もしない", "Cleanならそのまま閉じる", "確認が必要なら要求を取り消して確認画面を開き、拒否なら要求を取り消して理由を表示する"],
+    //   "引数": { "self": "画面状態", "ctx": "egui context" },
+    //   "戻り値": []
+    // }
+    pub(super) fn request_close(&mut self, ctx: &egui::Context) {
+        if !ctx.input(|input| input.viewport().close_requested()) || self.allow_close {
+            return;
+        }
+        match self.discard_decision() {
+            TransitionDecision::Clean => {}
+            TransitionDecision::NeedsConfirmation(items) => {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                self.file_dialog = Some(FileDialog::Discard {
+                    items,
+                    next: DiscardNext::Quit,
+                });
+            }
+            TransitionDecision::Blocked(reason) => {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                self.set_status(block_key(reason), &[]);
+            }
+        }
+    }
+
+    // {
     //   "責務": { "continue_after_discard": "破棄してよいと決まった後の操作を実行する" },
-    //   "処理": ["新規作成画面か新規Project画面を開くか、path欄のfileやProjectのsourceを開く"],
+    //   "処理": ["新規作成画面か新規Project画面を開くか、path欄のfileやProjectのsourceを開く", "Quitなら閉じることを許可してウィンドウへ閉じる命令を送る"],
     //   "引数": { "self": "画面状態", "ctx": "egui context", "next": "続ける操作", "confirmed": "破棄を利用者が確認したか" },
     //   "戻り値": []
     // }
@@ -96,6 +123,11 @@ impl RowlyApp {
             DiscardNext::NewProject => self.open_new_project_dialog(confirmed),
             DiscardNext::Open => self.open_csv(ctx),
             DiscardNext::Source(source_id) => self.load_project_source(&source_id, ctx),
+            DiscardNext::Quit => {
+                // 次のframeの閉じる要求を通すため、命令より先に許可する
+                self.allow_close = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
         }
     }
 

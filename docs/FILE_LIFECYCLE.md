@@ -186,7 +186,7 @@ file.save_copy
 
 ## 未決事項
 
-- Close・Quit（ウィンドウを閉じる操作）は、まだTransition Guardに接続していません。
+- Close・Quit（ウィンドウを閉じる操作）は、ウィンドウの閉じる要求（close_requested）をTransition Guardの`Discard`で判定します。`Clean`なら閉じ、`NeedsConfirmation`なら閉じる要求を取り消して共通の確認画面を開き、利用者が破棄を選んだ後だけ閉じます。`Blocked`なら閉じずに理由を表示します。
 - Alt KeyTipsの打鍵による実行は、共通のKeyTips実装(`src/gui/keytips.rs`)が行います。New Projectは Alt → F → P です。
 
 ## Transition Guardの実装契約（#333）

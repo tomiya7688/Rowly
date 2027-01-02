@@ -27,7 +27,7 @@ use crate::{
     process::{CsvDocument, resolved_path},
     project::{ProjectError, RowlyProject, write_project_file_atomic},
     project_init::{self, ProjectInitError},
-    rowlyx::{RowlyxArchive, RowlyxError, pack_project},
+    rowlyx::{RowlyxArchive, RowlyxError, pack_project_replacing},
 };
 
 #[derive(Debug)]
@@ -424,7 +424,8 @@ impl ProjectSession {
             ..
         } = &self.backing
         {
-            pack_project(manifest_path, archive_path).map_err(ProjectSessionError::from)
+            // package Saveは利用者の明示的な保存なので、既存のfinal archiveを置き換える。
+            pack_project_replacing(manifest_path, archive_path).map_err(ProjectSessionError::from)
         } else {
             Ok(())
         };

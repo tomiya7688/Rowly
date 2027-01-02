@@ -9,6 +9,7 @@ use super::*;
 use crate::{
     process::{ColumnType, ValidationRule, ValidationTarget},
     project::{ProjectScripts, ProjectSource, SourceKind},
+    rowlyx::pack_project,
 };
 
 // {

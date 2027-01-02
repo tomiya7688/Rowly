@@ -127,6 +127,14 @@ fn pack_rejects_output_colliding_with_source() {
             fs::read_dir(target.parent().unwrap()).unwrap().count(),
             siblings
         );
+
+        let error = pack_project_replacing(&project_file, &target).unwrap_err();
+
+        assert!(matches!(
+            error,
+            RowlyxError::InvalidReference(message) if message.contains("would overwrite project data")
+        ));
+        assert_eq!(fs::read(&target).unwrap(), before);
     }
 }
 
@@ -179,4 +187,69 @@ fn pack_rejects_hard_linked_output() {
 
     assert!(matches!(error, RowlyxError::InvalidReference(_)));
     assert_eq!(fs::read(&target).unwrap(), b"name\nkeep\n");
+}
+
+// {
+//   "責務": { "pack_rejects_existing_output": "収録対象外の既存fileや既存.rowlyxを暗黙に置き換えないことを確認する" },
+//   "処理": ["任意bytesの出力先と生成済みarchiveの出力先でpackを試す", "拒否、元bytesの一致、一時fileの不在を確認する"],
+//   "引数": {},
+//   "戻り値": []
+// }
+#[test]
+fn pack_rejects_existing_output() {
+    let directory = tempdir().unwrap();
+    let project_file = write_project(
+        directory.path(),
+        SourceKind::Directory,
+        "data",
+        "data/important.csv",
+    );
+    let unrelated = directory.path().join("unrelated.rowlyx");
+    fs::write(&unrelated, "unrelated").unwrap();
+    let packed = directory.path().join("packed.rowlyx");
+    pack_project(&project_file, &packed).unwrap();
+
+    for target in [unrelated, packed] {
+        let before = fs::read(&target).unwrap();
+        let siblings = fs::read_dir(directory.path()).unwrap().count();
+
+        let error = pack_project(&project_file, &target).unwrap_err();
+
+        assert!(matches!(
+            error,
+            RowlyxError::InvalidReference(message)
+                if message.contains("archive output already exists")
+                    && message.contains(&target.display().to_string())
+        ));
+        assert_eq!(fs::read(&target).unwrap(), before);
+        assert_eq!(fs::read_dir(directory.path()).unwrap().count(), siblings);
+    }
+}
+
+// {
+//   "責務": { "pack_replacing_updates_existing_archive": "明示的な置換APIが既存.rowlyxを新しい内容にすることを確認する" },
+//   "処理": ["packした後にCSVを変更する", "置換packして展開結果のCSVを確認する"],
+//   "引数": {},
+//   "戻り値": []
+// }
+#[test]
+fn pack_replacing_updates_existing_archive() {
+    let directory = tempdir().unwrap();
+    let root = directory.path().join("project");
+    let project_file = write_project(&root, SourceKind::Directory, "data", "data/records.csv");
+    let archive = directory.path().join("project.rowlyx");
+    pack_project(&project_file, &archive).unwrap();
+    fs::write(root.join("data/records.csv"), "name\nupdated\n").unwrap();
+
+    pack_project_replacing(&project_file, &archive).unwrap();
+
+    let extracted = directory.path().join("extracted");
+    RowlyxArchive::open(&archive)
+        .unwrap()
+        .extract_to(&extracted)
+        .unwrap();
+    assert_eq!(
+        fs::read(extracted.join("data/records.csv")).unwrap(),
+        b"name\nupdated\n"
+    );
 }

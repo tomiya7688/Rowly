@@ -129,7 +129,7 @@ eframeの既定フォントは日本語の字形を持たないため、四角�
 
 | 入口 | 操作 | Command ID案 |
 | --- | --- | --- |
-| GUI | Alt → V → E / V / C(要確認)でEdit/View/Codeを切り替える。 | `mode.edit`、`mode.view`、`mode.code` |
+| GUI | Alt → V → E / V / C でEdit/View/Codeを切り替える（経路は[View model](VIEW_MODEL.md)に従う）。 | `mode.edit`、`mode.view`、`mode.code` |
 | GUI | Alt → K でショートカット一覧を開く。 | `help.shortcuts` |
 | GUI | Ctrl+Shift+P(案)でCommand Paletteを開く。 | `palette.open` |
 | GUI | Gridで矢印・Tab・Enter・Ctrl+矢印・Shift+Space・Ctrl+Spaceを押す。 | `selection.move`、`selection.extend`、`selection.rows`、`selection.columns` |
